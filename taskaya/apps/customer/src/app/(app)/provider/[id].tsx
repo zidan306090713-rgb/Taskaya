@@ -22,16 +22,17 @@ const PRICING: Record<string, { ar: string; en: string }> = {
 };
 const duration = (m: number | null | undefined) => {
   if (!m) return null;
-  if (m < 60) return tr(`حوالي ${m} دقيقة`, `~${m} min`);
+  if (m < 60) return tr(`${m} دقيقة`, `${m} min`);
   const h = Math.round((m / 60) * 10) / 10;
-  return tr(`حوالي ${h} ساعة`, `~${h} h`);
+  return tr(`${h} ساعة`, `${h} h`);
 };
 
 const WEB_GLASS =
   Platform.OS === 'web'
-    ? ({ backdropFilter: 'blur(14px) saturate(160%)', WebkitBackdropFilter: 'blur(14px) saturate(160%)', transition: 'border-color .2s ease, background-color .2s ease' } as any)
+    ? ({ backdropFilter: 'blur(14px) saturate(160%)', WebkitBackdropFilter: 'blur(14px) saturate(160%)', transition: 'border-color .2s ease, background-color .2s ease, transform .2s ease' } as any)
     : null;
 const WEB_BTN = Platform.OS === 'web' ? ({ backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' } as any) : null;
+const NO_OUTLINE = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null;
 
 /** كارت زجاجي بنفس قيم ProviderRow (طبقة الـ blur مقصوصة لوحدها عشان اللوجو يقدر يطلع برّه الكارت) */
 function Glass({ style, radius = 18, children }: { style?: StyleProp<ViewStyle>; radius?: number; children?: ReactNode }) {
@@ -58,7 +59,7 @@ function Glass({ style, radius = 18, children }: { style?: StyleProp<ViewStyle>;
   );
 }
 
-/** صفحة مقدم الخدمة: غلاف + كارت زجاجي + الخدمات + شريط "احجز الآن" ثابت */
+/** صفحة مقدم الخدمة: غلاف + كارت زجاجي + إحصائيات + الخدمات + شريط "احجز الآن" ثابت */
 export default function ProviderScreen() {
   const { c } = useTheme();
   const styles = useMemo(() => makeStyles(c), [c]);
@@ -121,6 +122,7 @@ export default function ProviderScreen() {
   const priceOf = (s: ProviderSvc) => (s.pricing_model === 'custom_quote' ? tr('حسب العرض', 'Custom quote') : `${s.base_price} ${tr('ج.م', 'EGP')}`);
   const chosen = services?.find((x) => x.id === sel) ?? null;
   const open = isOpen(p);
+  const BG = c.isDark ? '#060D20' : '#F4F6FA';
 
   const book = () => {
     if (!chosen || !open) return;
@@ -136,23 +138,34 @@ export default function ProviderScreen() {
     router.push(`/booking/${chosen.id}`);
   };
 
+  const stat = (icon: keyof typeof Ionicons.glyphMap, color: string, value: string, label: string) => (
+    <View style={styles.stat}>
+      <View style={styles.statTop}>
+        <Ionicons name={icon} size={14} color={color} />
+        <Text style={styles.statVal} numberOfLines={1}>{value}</Text>
+      </View>
+      <Text style={styles.statLbl} numberOfLines={1}>{label}</Text>
+    </View>
+  );
+
   return (
     <View style={[{ flex: 1 }, hide]}>
       <Stack.Screen options={{ headerShown: false }} />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 120 }} showsVerticalScrollIndicator={false}>
-        {/* ===== الغلاف (كامل من غير قص + نسخة مغبّشة وراه) ===== */}
-        <View style={[styles.cover, { height: 270 + insets.top }]}>
+        {/* ===== الغلاف: بيدوب في خلفية الصفحة من تحت ===== */}
+        <View style={[styles.cover, { height: 290 + insets.top }]}>
           {coverUri ? (
             <Image source={{ uri: coverUri }} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" transition={200} />
           ) : (
             <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           )}
-          <LinearGradient colors={['rgba(5,12,32,0.4)', 'rgba(5,12,32,0)', 'rgba(5,12,32,0.75)']} locations={[0, 0.35, 1]} style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]} />
+          <LinearGradient colors={['rgba(5,12,32,0.45)', 'rgba(5,12,32,0)']} locations={[0, 0.3]} style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]} />
+          <LinearGradient colors={[BG + '00', BG + 'B3', BG]} locations={[0.55, 0.85, 1]} style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]} />
         </View>
 
         <Animated.View style={[styles.inner, bodyAnim]}>
-          {/* ===== كارت البيانات الزجاجي + اللوجو في حلقة بيضا ===== */}
-          <Glass radius={24} style={styles.who}>
+          {/* ===== كارت البيانات ===== */}
+          <Glass radius={28} style={styles.who}>
             <View style={styles.logoRing}>
               <View style={styles.logo}>
                 {logoUri ? (
@@ -166,7 +179,7 @@ export default function ProviderScreen() {
             </View>
             <View style={styles.nameRow}>
               <Text style={styles.name}>{p.business_name}</Text>
-              {p.is_verified ? <Ionicons name="checkmark-circle" size={20} color={c.accentText} /> : null}
+              {p.is_verified ? <Ionicons name="checkmark-circle" size={22} color={c.accent} /> : null}
             </View>
             {p.owner_name && p.owner_name.trim() !== p.business_name.trim() ? (
               <View style={styles.ownerRow}>
@@ -175,50 +188,60 @@ export default function ProviderScreen() {
               </View>
             ) : null}
             {p.description ? <Text style={styles.desc}>{p.description}</Text> : null}
-            <View style={styles.pills}>
-              <View style={[styles.pill, styles.pillStar]}>
-                <Ionicons name="star" size={13} color="#F59E0B" />
-                <Text style={[styles.pillText, { color: c.isDark ? '#FBBF24' : '#B45309' }]}>
-                  {Number(p.rating_avg).toFixed(1)} · {p.rating_count} {tr('تقييم', 'reviews')}
-                </Text>
-              </View>
-              {p.is_verified ? (
-                <View style={styles.pill}>
-                  <Ionicons name="shield-checkmark" size={13} color={c.accentText} />
-                  <Text style={styles.pillText}>{tr('موثّق', 'Verified')}</Text>
-                </View>
-              ) : null}
-              {!open ? (
-                <View style={[styles.pill, { backgroundColor: '#64748B', borderColor: '#64748B' }]}>
-                  <Ionicons name="moon" size={13} color="#FFFFFF" />
-                  <Text style={[styles.pillText, { color: '#FFFFFF' }]}>{tr('مش متاح حاليًا', 'Unavailable now')}</Text>
-                </View>
-              ) : null}
+
+            {/* ===== صف الإحصائيات ===== */}
+            <View style={styles.stats}>
+              {stat('star', '#F59E0B', Number(p.rating_avg).toFixed(1), `${p.rating_count} ${tr('تقييم', 'reviews')}`)}
+              <View style={styles.statDiv} />
+              {stat('briefcase', c.accent, services ? String(services.length) : '–', tr('خدمات', 'services'))}
+              <View style={styles.statDiv} />
+              {open
+                ? stat('ellipse', '#22C55E', tr('متاح', 'Open'), tr('دلوقتي', 'now'))
+                : stat('moon', '#94A3B8', tr('مش متاح', 'Away'), tr('حاليًا', 'now'))}
             </View>
+            {p.is_verified ? (
+              <View style={styles.verified}>
+                <Ionicons name="shield-checkmark" size={13} color={c.accentText} />
+                <Text style={styles.verifiedText}>{tr('حساب موثّق من تاسكاية', 'Verified by TASKAYA')}</Text>
+              </View>
+            ) : null}
           </Glass>
 
-          <View style={{ height: 18 }} />
+          <View style={{ height: 16 }} />
           {services ? (
             services.map((s) => {
               const on = sel === s.id;
-              const meta = [PRICING[s.pricing_model] ? (lang === 'ar' ? PRICING[s.pricing_model].ar : PRICING[s.pricing_model].en) : null, duration(s.estimated_duration_minutes)]
-                .filter(Boolean)
-                .join(' · ');
+              const pricing = PRICING[s.pricing_model] ? (lang === 'ar' ? PRICING[s.pricing_model].ar : PRICING[s.pricing_model].en) : null;
+              const dur = duration(s.estimated_duration_minutes);
               return (
-                <Pressable key={s.id} style={[{ borderRadius: 24 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} style={{ borderRadius: 24 }} onPress={() => setSel(s.id)} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+                <Pressable key={s.id} style={[{ borderRadius: 24 }, NO_OUTLINE]} onPress={() => setSel(s.id)} accessibilityRole="radio" accessibilityState={{ selected: on }}>
                   <Glass radius={24} style={[styles.svc, on && styles.svcOn]}>
-                    <View style={[styles.radio, on && styles.radioOn]} />
+                    <View style={[styles.tile, !on && { backgroundColor: c.accentSoft }]}>
+                      {on ? <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: 14 }]} /> : null}
+                      <Ionicons name={on ? 'checkmark' : 'sparkles'} size={20} color={on ? '#FFFFFF' : c.accentText} />
+                    </View>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.svcName} numberOfLines={2}>{svcName(s)}</Text>
-                      {meta ? <Text style={styles.svcMeta}>{meta}</Text> : null}
+                      <View style={styles.metaRow}>
+                        {pricing ? <Text style={styles.svcMeta}>{pricing}</Text> : null}
+                        {pricing && dur ? <View style={styles.dot} /> : null}
+                        {dur ? (
+                          <View style={styles.metaRow}>
+                            <Ionicons name="time-outline" size={12} color={c.textSecondary} />
+                            <Text style={styles.svcMeta}>{dur}</Text>
+                          </View>
+                        ) : null}
+                      </View>
                     </View>
-                    <Text style={styles.svcPrice}>{priceOf(s)}</Text>
+                    <View style={[styles.price, on && styles.priceOn]}>
+                      <Text style={styles.priceText}>{priceOf(s)}</Text>
+                    </View>
                   </Glass>
                 </Pressable>
               );
             })
           ) : (
-            <ListSkeleton rows={2} height={64} />
+            <ListSkeleton rows={2} height={72} />
           )}
         </Animated.View>
       </ScrollView>
@@ -256,40 +279,45 @@ const makeStyles = (c: Palette) =>
       zIndex: 5,
     },
     inner: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 14 },
-    who: { marginTop: -36, paddingTop: 48, paddingBottom: 16, paddingHorizontal: 16, alignItems: 'center' },
+    who: { marginTop: -70, paddingTop: 54, paddingBottom: 16, paddingHorizontal: 16, alignItems: 'center' },
     logoRing: {
       position: 'absolute',
-      top: -36,
+      top: -44,
       alignSelf: 'center',
-      padding: 3,
-      borderRadius: 23,
-      backgroundColor: c.isDark ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.92)',
+      padding: 4,
+      borderRadius: 28,
+      backgroundColor: c.isDark ? 'rgba(255,255,255,0.22)' : '#FFFFFF',
+      shadowColor: c.accent,
+      shadowOpacity: c.isDark ? 0.45 : 0.28,
+      shadowRadius: 18,
+      shadowOffset: { width: 0, height: 8 },
     },
-    logo: { width: 64, height: 64, borderRadius: 20, overflow: 'hidden' },
-    logoText: { fontFamily: fonts.bold, fontSize: 28, color: '#FFFFFF' },
-    nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    logo: { width: 76, height: 76, borderRadius: 24, overflow: 'hidden' },
+    logoText: { fontFamily: fonts.bold, fontSize: 32, color: '#FFFFFF' },
+    nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+    name: { fontFamily: fonts.bold, fontSize: 23, color: c.text, textAlign: 'center' },
     ownerRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
     owner: { fontFamily: fonts.semibold, fontSize: 13.5, color: c.textSecondary },
-    name: { fontFamily: fonts.bold, fontSize: 20, color: c.text, textAlign: 'center' },
-    pills: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 10 },
-    pill: {
+    desc: { marginTop: 6, maxWidth: 520, fontFamily: fonts.regular, fontSize: 13.5, lineHeight: 21, color: c.textSecondary, textAlign: 'center' },
+    stats: {
+      width: '100%',
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 5,
-      paddingHorizontal: 11,
-      paddingVertical: 5,
-      borderRadius: 999,
+      marginTop: 14,
+      paddingVertical: 12,
+      borderRadius: 18,
       borderWidth: 1,
-      borderColor: c.accentBorder,
-      backgroundColor: c.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.6)',
+      borderColor: c.isDark ? 'rgba(255,255,255,0.08)' : c.accentBorder,
+      backgroundColor: c.isDark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.6)',
     },
-    pillStar: { backgroundColor: 'rgba(245,158,11,0.14)', borderColor: 'rgba(245,158,11,0.32)' },
-    pillText: { fontFamily: fonts.semibold, fontSize: 12.5, color: c.accentText },
-    desc: { marginTop: 6, maxWidth: 520, fontFamily: fonts.regular, fontSize: 13.5, lineHeight: 21, color: c.textSecondary, textAlign: 'center' },
-    secRow: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 20, marginBottom: 10 },
-    secBar: { width: 5, height: 20, borderRadius: 3 },
-    sec: { fontFamily: fonts.bold, fontSize: 17, color: c.text },
-    svc: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16, paddingHorizontal: 18, marginBottom: 12 },
+    stat: { flex: 1, alignItems: 'center', gap: 2 },
+    statTop: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+    statVal: { fontFamily: fonts.bold, fontSize: 16, color: c.text },
+    statLbl: { fontFamily: fonts.regular, fontSize: 11.5, color: c.textSecondary },
+    statDiv: { width: 1, height: 28, backgroundColor: c.isDark ? 'rgba(255,255,255,0.1)' : c.accentBorder },
+    verified: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 10 },
+    verifiedText: { fontFamily: fonts.semibold, fontSize: 12, color: c.accentText },
+    svc: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 14, marginBottom: 12 },
     svcOn: {
       borderWidth: 1.5,
       borderColor: c.accent,
@@ -299,9 +327,12 @@ const makeStyles = (c: Palette) =>
       shadowRadius: 16,
       shadowOffset: { width: 0, height: 6 },
     },
-    radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: c.iconMuted },
-    radioOn: { borderWidth: 6, borderColor: c.accent },
-    svcName: { fontFamily: fonts.semibold, fontSize: 15, color: c.text },
-    svcMeta: { fontFamily: fonts.regular, fontSize: 12, color: c.textSecondary, marginTop: 2 },
-    svcPrice: { fontFamily: fonts.bold, fontSize: 15, color: c.accentText },
+    tile: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+    svcName: { fontFamily: fonts.bold, fontSize: 15, color: c.text },
+    metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
+    svcMeta: { fontFamily: fonts.regular, fontSize: 12, color: c.textSecondary },
+    dot: { width: 3, height: 3, borderRadius: 2, backgroundColor: c.iconMuted, marginHorizontal: 3, marginTop: 3 },
+    price: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: c.accentSoft },
+    priceOn: { borderWidth: 1, borderColor: c.accentBorder },
+    priceText: { fontFamily: fonts.bold, fontSize: 14, color: c.accentText },
   });

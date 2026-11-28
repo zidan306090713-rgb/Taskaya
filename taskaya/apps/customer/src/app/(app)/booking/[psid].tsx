@@ -10,6 +10,8 @@ import { Chips } from '@/components/ui/Chips';
 import { PremiumInput } from '@/components/ui/PremiumInput';
 import { PageSkeleton } from '@/components/ui/Skeleton';
 import { StickyBar } from '@/components/ui/StickyBar';
+import { BookingSuccess } from '@/components/BookingSuccess';
+import { Animated as A2 } from 'react-native';
 import { isRTL, lang, tr } from '@/i18n';
 import {
   Address, Area, forgetProvider, getAreas, getMyAddresses, getProviderService, invalidateAddresses, invalidateBookings,
@@ -58,6 +60,30 @@ function Head({ c, styles, title, onBack, onLayout, children }: {
   );
 }
 
+/** خانة في شريط الخطوات: بتتملي لما الخطوة تخلص، وكلها بتخضر لما الحجز يبقى جاهز */
+function StepBar({ on, done }: { on: boolean; done: boolean }) {
+  const [fill] = useState(() => new A2.Value(on ? 1 : 0));
+  const [green] = useState(() => new A2.Value(done ? 1 : 0));
+  useEffect(() => {
+    A2.timing(fill, { toValue: on ? 1 : 0, duration: 280, useNativeDriver: false }).start();
+  }, [on, fill]);
+  useEffect(() => {
+    A2.timing(green, { toValue: done ? 1 : 0, duration: 420, useNativeDriver: false }).start();
+  }, [done, green]);
+  return (
+    <View style={{ flex: 1, height: 4, borderRadius: 4, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.28)' }}>
+      <A2.View
+        style={{
+          height: '100%',
+          borderRadius: 4,
+          width: fill.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
+          backgroundColor: green.interpolate({ inputRange: [0, 1], outputRange: ['#FFFFFF', '#22C55E'] }),
+        }}
+      />
+    </View>
+  );
+}
+
 /** Booking page: glass header (summary + steps) + days + times + address + details + "confirm" bar */
 export default function Booking() {
   const { c } = useTheme();
@@ -71,27 +97,35 @@ export default function Booking() {
   const [svc, setSvc] = useState<ServiceOption | null>(() => peekProviderService(psid));
   const [addresses, setAddresses] = useState<Address[]>(() => peekAddresses(uid) ?? []);
   const [areas, setAreas] = useState<Area[]>(() => peekAreas() ?? []);
-  const [addrId, setAddrId] = useState<string | undefined>(() => {
-    const a = peekAddresses(uid);
-    return a ? a[0]?.id ?? 'new' : undefined;
-  });
+  const [addrId, setAddrId] = useState<string | undefined>(undefined);
   const [areaId, setAreaId] = useState<string | null>(null);
   const [street, setStreet] = useState('');
   const [building, setBuilding] = useState('');
   const [details, setDetails] = useState('');
-  const [dayIdx, setDayIdx] = useState(0);
+  const [dayIdx, setDayIdx] = useState<number | undefined>(undefined);
   const [hour, setHour] = useState<number | undefined>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [headH, setHeadH] = useState(230);
   const key = useRef<string | null>(null);
+  const [sent, setSent] = useState(false);
+  const addrReady = addrId !== undefined && (addrId !== 'new' || (!!areaId && !!street.trim()));
+  const allDone = dayIdx !== undefined && hour !== undefined && addrReady;
+  const [pop] = useState(() => new A2.Value(0));
+  useEffect(() => {
+    if (!allDone) return;
+    A2.sequence([
+      A2.timing(pop, { toValue: 1, duration: 160, useNativeDriver: false }),
+      A2.spring(pop, { toValue: 0, friction: 4, useNativeDriver: false }),
+    ]).start();
+  }, [allDone, pop]);
 
   useEffect(() => {
     getProviderService(psid).then(setSvc);
     getAreas().then(setAreas);
     getMyAddresses(uid).then((a) => {
       setAddresses(a);
-      setAddrId((cur) => cur ?? a[0]?.id ?? 'new');
+      // no auto-pick: the customer chooses the address
     });
   }, [psid, uid]);
 
@@ -116,7 +150,6 @@ export default function Booking() {
     return (
       <View style={{ flex: 1 }}>
         <Stack.Screen options={{ headerShown: false }} />
-        <GlowBg />
         <View style={[styles.inner, { paddingTop: headH + 16 }]}>
           <PageSkeleton />
         </View>
@@ -137,7 +170,7 @@ export default function Booking() {
       ? tr('السعر النهائي بعد المعاينة', 'Final after inspection')
       : tr('هيوصلك عرض سعر توافق عليه', "You'll approve a quote");
   const addrDone = addrId !== undefined && (addrId !== 'new' || (!!areaId && !!street.trim()));
-  const step = 1 + (hour !== undefined ? 1 : 0) + (hour !== undefined && addrDone ? 1 : 0);
+  const filled = (dayIdx !== undefined ? 1 : 0) + (hour !== undefined ? 1 : 0) + (addrDone ? 1 : 0);
 
   const open = isOpen(svc.provider_profiles);
   const closedMsg = tr('مقدم الخدمة مش متاح حاليًا، جرّب مقدم تاني أو ارجع بعدين', 'This provider is unavailable right now. Try another provider or come back later.');
@@ -146,7 +179,8 @@ export default function Booking() {
     setError('');
     if (!open) return setError(closedMsg);
     key.current ??= `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    if (hour === undefined) return setError(tr('اختر الموعد المناسب', 'Pick a time slot'));
+    if (dayIdx === undefined || hour === undefined) return setError(tr('اختار اليوم والوقت', 'Pick a day and time'));
+    if (addrId === undefined) return setError(tr('اختار العنوان', 'Pick an address'));
     if (addrId === 'new' && (!areaId || !street.trim())) return setError(tr('أكمل بيانات العنوان', 'Complete the address'));
     setLoading(true);
 
@@ -185,7 +219,7 @@ export default function Booking() {
     }
     if (bookErr && bookErr.code !== '23505') return setError(bookErr.message);
     invalidateBookings();
-    router.dismissTo('/orders');
+    setSent(true);
   };
 
   const Sec = (_: { children: string }) => <View style={styles.secRow} />;
@@ -193,7 +227,6 @@ export default function Booking() {
   return (
     <View style={{ flex: 1 }}>
       <Stack.Screen options={{ headerShown: false }} />
-      <GlowBg />
 
       <ScrollView
         style={{ flex: 1 }}
@@ -308,23 +341,24 @@ export default function Booking() {
           </View>
         </View>
         <View style={styles.stepsRow}>
-          <Text style={styles.stepTxt}>{tr(`خطوة ${step} من 3`, `Step ${step} of 3`)}</Text>
-          <View style={styles.steps}>
+          <Text style={styles.stepTxt}>{allDone ? tr('جاهز للتأكيد ✓', 'Ready to confirm ✓') : tr(`خطوة ${filled + 1} من 3`, `Step ${filled + 1} of 3`)}</Text>
+          <A2.View style={[styles.steps, { transform: [{ scaleY: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 2.2] }) }] }]}>
             {[1, 2, 3].map((i) => (
-              <View key={i} style={[styles.step, i <= step && styles.stepOn]} />
+              <StepBar key={i} on={i <= filled} done={allDone} />
             ))}
-          </View>
+          </A2.View>
         </View>
       </Head>
 
       <StickyBar
-        label={hour !== undefined ? `${weekday(days[dayIdx], dayIdx)} ${dayNum(days[dayIdx])} · ${hourLabel(hour)}` : tr('اختار اليوم والوقت', 'Pick a day and time')}
+        label={dayIdx !== undefined && hour !== undefined ? `${weekday(days[dayIdx], dayIdx)} ${dayNum(days[dayIdx])} · ${hourLabel(hour)}` : tr('اختار اليوم والوقت', 'Pick a day and time')}
         value={priceText}
         title={open ? tr('تأكيد الحجز', 'Confirm booking') : tr('مش متاح حاليًا', 'Unavailable')}
         onPress={() => void submit()}
         busy={loading}
-        disabled={!open || hour === undefined}
+        disabled={!open || !allDone}
       />
+      {sent ? <BookingSuccess onDone={() => router.dismissTo('/orders')} /> : null}
     </View>
   );
 }

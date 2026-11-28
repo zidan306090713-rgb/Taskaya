@@ -1,11 +1,12 @@
+import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { LayoutChangeEvent, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GlowBg } from '@/components/home/GlowBg';
 import { Chips } from '@/components/ui/Chips';
-import { GradientHeader } from '@/components/ui/GradientHeader';
 import { PremiumInput } from '@/components/ui/PremiumInput';
 import { PageSkeleton } from '@/components/ui/Skeleton';
 import { StickyBar } from '@/components/ui/StickyBar';
@@ -21,8 +22,43 @@ import { fonts, Palette } from '@/theme';
 
 const SLOTS = [9, 11, 13, 15, 17, 19];
 const locale = () => (lang === 'ar' ? 'ar-EG' : 'en-US');
+const WEB = Platform.OS === 'web';
+const HEAD_FROST = WEB ? ({ backdropFilter: 'blur(18px) saturate(170%)', WebkitBackdropFilter: 'blur(18px) saturate(170%)' } as any) : null;
+const CARD_FROST = WEB
+  ? ({ backdropFilter: 'blur(14px) saturate(160%)', WebkitBackdropFilter: 'blur(14px) saturate(160%)', outlineStyle: 'none', transition: 'border-color .2s ease, box-shadow .2s ease, background-color .2s ease' } as any)
+  : null;
 
-/** صفحة الحجز: ملخص ثابت + الأيام في سطر + الأوقات + العنوان + التفاصيل + شريط "تأكيد الحجز" */
+// Latin digits for days/times (same as the price); Arabic-Indic digits rendered broken with the font
+const dayNum = (d: Date) => String(d.getDate());
+const hourLabel = (h: number) => `${h % 12 || 12}:00 ${h < 12 ? tr('ص', 'AM') : tr('م', 'PM')}`;
+
+type Styles = ReturnType<typeof makeStyles>;
+
+/** Floating glass header (same layers as the home header) */
+function Head({ c, styles, title, onBack, onLayout, children }: {
+  c: Palette; styles: Styles; title: string; onBack: () => void; onLayout: (e: LayoutChangeEvent) => void; children?: ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View onLayout={onLayout} style={[styles.head, { paddingTop: insets.top + 10 }, HEAD_FROST]}>
+      {Platform.OS === 'ios' ? <BlurView intensity={40} tint="default" style={StyleSheet.absoluteFill} /> : null}
+      <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { opacity: Platform.OS === 'android' ? 0.95 : 0.74 }]} />
+      <View pointerEvents="none" style={[styles.glow, styles.glowA]} />
+      <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0)']} style={styles.sheen} />
+      <View style={styles.headInner}>
+        <View style={styles.headRow}>
+          <Pressable onPress={onBack} hitSlop={8} style={styles.backBtn}>
+            <Ionicons name={isRTL ? 'arrow-forward' : 'arrow-back'} size={20} color="#FFFFFF" />
+          </Pressable>
+          <Text style={styles.headTitle} numberOfLines={1}>{title}</Text>
+        </View>
+        {children}
+      </View>
+    </View>
+  );
+}
+
+/** Booking page: glass header (summary + steps) + days + times + address + details + "confirm" bar */
 export default function Booking() {
   const { c } = useTheme();
   const styles = useMemo(() => makeStyles(c), [c]);
@@ -47,6 +83,7 @@ export default function Booking() {
   const [hour, setHour] = useState<number | undefined>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [headH, setHeadH] = useState(230);
   const key = useRef<string | null>(null);
 
   useEffect(() => {
@@ -71,17 +108,19 @@ export default function Booking() {
   const isPast = (h: number) => dayIdx === 0 && h <= new Date().getHours();
   const weekday = (d: Date, i: number) =>
     i === 0 ? tr('النهارده', 'Today') : i === 1 ? tr('بكرة', 'Tomorrow') : d.toLocaleDateString(locale(), { weekday: 'short' });
-  const dayNum = (d: Date) => d.toLocaleDateString(locale(), { day: 'numeric' });
-  const hourLabel = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' });
+  const onBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const onHeadLayout = (e: LayoutChangeEvent) => setHeadH(e.nativeEvent.layout.height);
+  const title = tr('احجز خدمتك', 'Book a service');
 
   if (!svc) {
     return (
       <View style={{ flex: 1 }}>
         <Stack.Screen options={{ headerShown: false }} />
-        <GradientHeader title={tr('احجز خدمتك', 'Book a service')} />
-        <View style={{ padding: 16 }}>
+        <GlowBg />
+        <View style={[styles.inner, { paddingTop: headH + 16 }]}>
           <PageSkeleton />
         </View>
+        <Head c={c} styles={styles} title={title} onBack={onBack} onLayout={onHeadLayout} />
       </View>
     );
   }
@@ -140,7 +179,6 @@ export default function Booking() {
     });
     setLoading(false);
     if (bookErr?.hint === 'PROVIDER_UNAVAILABLE') {
-      // السيرفر رفض: المقدم قفل استقبال الطلبات — نحدّث بياناته عشان الصفحة تبان مقفولة
       forgetProvider(svc.provider_id, psid);
       getProviderService(psid).then(setSvc).catch(() => {});
       return setError(closedMsg);
@@ -150,49 +188,30 @@ export default function Booking() {
     router.dismissTo('/orders');
   };
 
-  const Sec = ({ children }: { children: string }) => (
-    <View style={styles.secRow}>
-      <LinearGradient colors={c.gradient} style={styles.secBar} />
-      <Text style={styles.sec}>{children}</Text>
-    </View>
-  );
+  const Sec = (_: { children: string }) => <View style={styles.secRow} />;
 
   return (
     <View style={{ flex: 1 }}>
       <Stack.Screen options={{ headerShown: false }} />
-      <GradientHeader title={tr('احجز خدمتك', 'Book a service')} padBottom={54}>
-        <View style={styles.steps}>
-          {[1, 2, 3].map((i) => (
-            <View key={i} style={[styles.step, i <= step && styles.stepOn]} />
-          ))}
-        </View>
-      </GradientHeader>
+      <GlowBg />
 
-      <View style={styles.inner}>
-        {/* ===== الملخص (ثابت) ===== */}
-        <View style={styles.summary}>
-          <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.sumIcon}>
-            <Ionicons name="construct" size={22} color="#FFFFFF" />
-          </LinearGradient>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.sumName} numberOfLines={1}>{svcName}</Text>
-            <Text style={styles.sumSub} numberOfLines={1}>{svc.provider_profiles.business_name}</Text>
-          </View>
-          <View style={{ alignItems: isRTL ? 'flex-start' : 'flex-end' }}>
-            <Text style={styles.sumPrice}>{priceText}</Text>
-            <Text style={styles.sumNote}>{note}</Text>
-          </View>
-        </View>
-      </View>
-
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.inner, { paddingBottom: insets.bottom + 130 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        {/* ===== اليوم ===== */}
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={[styles.inner, { paddingTop: headH, paddingBottom: insets.bottom + 130 }]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {/* ===== Day ===== */}
         <Sec>{tr('اليوم', 'Day')}</Sec>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.days}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.daysScroll} contentContainerStyle={styles.days}>
           {days.map((d, i) => {
             const on = dayIdx === i;
             return (
-              <Pressable key={i} onPress={() => { setDayIdx(i); setHour(undefined); }} style={[styles.day, on && styles.dayOn]}>
+              <Pressable
+                key={i}
+                onPress={() => { setDayIdx(i); setHour(undefined); }}
+                style={({ hovered }: any) => [styles.card, styles.day, CARD_FROST, hovered && !on && styles.hover, on && styles.cardOn]}
+              >
                 <Text style={[styles.dayName, on && styles.onText]} numberOfLines={1}>{weekday(d, i)}</Text>
                 <Text style={[styles.dayNum, on && styles.onText]}>{dayNum(d)}</Text>
               </Pressable>
@@ -200,27 +219,38 @@ export default function Booking() {
           })}
         </ScrollView>
 
-        {/* ===== الوقت ===== */}
+        {/* ===== Time ===== */}
         <Sec>{tr('الوقت', 'Time')}</Sec>
         <View style={styles.times}>
           {SLOTS.map((h) => {
             const past = isPast(h);
             const on = hour === h;
             return (
-              <Pressable key={h} disabled={past} onPress={() => setHour(h)} style={[styles.time, on && styles.timeOn, past && { opacity: 0.4 }]}>
-                <Text style={[styles.timeText, on && { color: c.accentText, fontFamily: fonts.bold }, past && { textDecorationLine: 'line-through' }]}>{hourLabel(h)}</Text>
+              <Pressable
+                key={h}
+                disabled={past}
+                onPress={() => setHour(h)}
+                style={({ hovered }: any) => [styles.card, styles.time, CARD_FROST, past && styles.timePast, hovered && !on && !past && styles.hover, on && styles.cardOn]}
+              >
+                <Text style={[styles.timeText, on && styles.onText, past && styles.pastText]}>{hourLabel(h)}</Text>
               </Pressable>
             );
           })}
         </View>
 
-        {/* ===== العنوان ===== */}
+        {/* ===== Address ===== */}
         <Sec>{tr('العنوان', 'Address')}</Sec>
         {addresses.map((a) => {
           const on = addrId === a.id;
           return (
-            <Pressable key={a.id} onPress={() => setAddrId(a.id)} style={[styles.addr, on && styles.addrOn]}>
-              <Ionicons name="home-outline" size={18} color={c.accentText} />
+            <Pressable
+              key={a.id}
+              onPress={() => setAddrId(a.id)}
+              style={({ hovered }: any) => [styles.card, styles.addr, CARD_FROST, hovered && !on && styles.hover, on && styles.cardOn]}
+            >
+              <View style={[styles.addrIcon, on && styles.addrIconOn]}>
+                <Ionicons name="home-outline" size={17} color={on ? '#FFFFFF' : c.accentText} />
+              </View>
               <Text style={styles.addrText} numberOfLines={1}>{[a.street, a.building].filter(Boolean).join(' · ') || a.label || '-'}</Text>
               <View style={[styles.radio, on && styles.radioOn]} />
             </Pressable>
@@ -240,7 +270,7 @@ export default function Booking() {
           </View>
         ) : null}
 
-        {/* ===== التفاصيل ===== */}
+        {/* ===== Details ===== */}
         <Sec>{tr('تفاصيل الطلب', 'Request details')}</Sec>
         <TextInput
           value={details}
@@ -249,7 +279,7 @@ export default function Booking() {
           placeholder={tr('اكتب أي تفاصيل تساعد مقدم الخدمة...', 'Add any details for the provider...')}
           placeholderTextColor={c.placeholder}
           selectionColor={c.accent}
-          style={[styles.textarea, { textAlign: isRTL ? 'right' : 'left' }, Platform.OS === 'web' ? ({ direction: isRTL ? 'rtl' : 'ltr' } as any) : null]}
+          style={[styles.card, styles.textarea, CARD_FROST, { textAlign: isRTL ? 'right' : 'left' }, WEB ? ({ direction: isRTL ? 'rtl' : 'ltr' } as any) : null]}
         />
 
         {error ? (
@@ -260,99 +290,110 @@ export default function Booking() {
         ) : null}
       </ScrollView>
 
+      <Head c={c} styles={styles} title={title} onBack={onBack} onLayout={onHeadLayout}>
+        {/* Service summary = white glass box inside the header */}
+        <View style={styles.sumBox}>
+          <View style={styles.sumRing}>
+            <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.sumIcon}>
+              <Ionicons name="construct" size={20} color="#FFFFFF" />
+            </LinearGradient>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.sumName} numberOfLines={1}>{svcName}</Text>
+            <Text style={styles.sumSub} numberOfLines={1}>{svc.provider_profiles.business_name}</Text>
+          </View>
+          <View style={{ alignItems: isRTL ? 'flex-start' : 'flex-end' }}>
+            <Text style={styles.sumPrice}>{priceText}</Text>
+            <Text style={styles.sumNote}>{note}</Text>
+          </View>
+        </View>
+        <View style={styles.stepsRow}>
+          <Text style={styles.stepTxt}>{tr(`خطوة ${step} من 3`, `Step ${step} of 3`)}</Text>
+          <View style={styles.steps}>
+            {[1, 2, 3].map((i) => (
+              <View key={i} style={[styles.step, i <= step && styles.stepOn]} />
+            ))}
+          </View>
+        </View>
+      </Head>
+
       <StickyBar
         label={hour !== undefined ? `${weekday(days[dayIdx], dayIdx)} ${dayNum(days[dayIdx])} · ${hourLabel(hour)}` : tr('اختار اليوم والوقت', 'Pick a day and time')}
         value={priceText}
         title={open ? tr('تأكيد الحجز', 'Confirm booking') : tr('مش متاح حاليًا', 'Unavailable')}
         onPress={() => void submit()}
         busy={loading}
-        disabled={!open}
+        disabled={!open || hour === undefined}
       />
     </View>
   );
 }
 
-const makeStyles = (c: Palette) =>
-  StyleSheet.create({
+const makeStyles = (c: Palette) => {
+  const android = Platform.OS === 'android';
+  const glassBg = c.isDark ? (android ? c.card : 'rgba(255,255,255,0.06)') : android ? 'rgba(255,255,255,0.86)' : 'rgba(255,255,255,0.72)';
+  return StyleSheet.create({
     inner: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 16 },
-    steps: { flexDirection: 'row', gap: 6, marginTop: 14 },
+
+    // header
+    head: { position: 'absolute', top: 0, left: 0, right: 0, paddingBottom: 14, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden', zIndex: 2 },
+    glow: { position: 'absolute', borderRadius: 999 },
+    glowA: { width: 190, height: 190, top: -70, right: -40, backgroundColor: 'rgba(255,255,255,0.16)' },
+    glowB: { width: 150, height: 150, bottom: -80, left: -30, backgroundColor: 'rgba(255,255,255,0.10)' },
+    sheen: { position: 'absolute', top: 0, left: 0, right: 0, height: '55%' },
+    headInner: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 16 },
+    headRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    backBtn: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.32)' },
+    headTitle: { flex: 1, fontFamily: fonts.bold, fontSize: 20, color: '#FFFFFF' },
+    sumBox: { marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.26)' },
+    sumRing: { padding: 2, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.9)' },
+    sumIcon: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+    sumName: { fontFamily: fonts.bold, fontSize: 16, color: '#FFFFFF' },
+    sumSub: { fontFamily: fonts.regular, fontSize: 12.5, color: 'rgba(255,255,255,0.78)' },
+    sumPrice: { fontFamily: fonts.bold, fontSize: 15, color: '#FFFFFF' },
+    sumNote: { fontFamily: fonts.regular, fontSize: 11, color: 'rgba(255,255,255,0.75)' },
+    stepsRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
+    stepTxt: { fontFamily: fonts.semibold, fontSize: 12, color: 'rgba(255,255,255,0.85)' },
+    steps: { flex: 1, flexDirection: 'row', gap: 6 },
     step: { flex: 1, height: 4, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.28)' },
     stepOn: { backgroundColor: '#FFFFFF' },
-    summary: {
-      marginTop: -36,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      padding: 12,
-      borderRadius: 20,
-      backgroundColor: c.card,
-      borderWidth: 1,
-      borderColor: c.accentBorder,
-      shadowColor: c.accent,
-      shadowOpacity: 0.18,
-      shadowRadius: 18,
-      shadowOffset: { width: 0, height: 10 },
-    },
-    sumIcon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-    sumName: { fontFamily: fonts.bold, fontSize: 16, color: c.text },
-    sumSub: { fontFamily: fonts.regular, fontSize: 12.5, color: c.textSecondary },
-    sumPrice: { fontFamily: fonts.bold, fontSize: 15, color: c.accentText },
-    sumNote: { fontFamily: fonts.regular, fontSize: 11, color: c.textSecondary },
-    secRow: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 20, marginBottom: 10 },
+
+    // glass cards
+    card: { backgroundColor: glassBg, borderWidth: 1, borderColor: c.isDark ? 'rgba(255,255,255,0.10)' : c.accentBorder },
+    cardOn: { borderColor: c.accent, backgroundColor: c.accentSoft, shadowColor: c.accent, shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+    hover: { borderColor: c.accent },
+    onText: { color: c.accentText, fontFamily: fonts.bold },
+
+    secRow: { height: 24 },
     secBar: { width: 5, height: 20, borderRadius: 3 },
     sec: { fontFamily: fonts.bold, fontSize: 16, color: c.text },
-    days: { gap: 8, paddingVertical: 2 },
-    day: { width: 70, paddingVertical: 10, borderRadius: 16, alignItems: 'center', backgroundColor: c.card, borderWidth: 1, borderColor: c.accentBorder },
-    dayOn: { backgroundColor: c.accent, borderColor: c.accent },
+
+    daysScroll: { marginHorizontal: -16, marginVertical: -8 },
+    days: { gap: 8, paddingVertical: 12, paddingHorizontal: 16 },
+    day: { width: 72, paddingVertical: 11, borderRadius: 18, alignItems: 'center' },
     dayName: { fontFamily: fonts.regular, fontSize: 12, color: c.textSecondary },
-    dayNum: { fontFamily: fonts.bold, fontSize: 20, color: c.text, marginTop: 2 },
-    onText: { color: '#FFFFFF' },
+    dayNum: { fontFamily: fonts.bold, fontSize: 21, color: c.text, marginTop: 2 },
+
     times: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    time: { width: '31.5%', paddingVertical: 11, borderRadius: 14, alignItems: 'center', backgroundColor: c.card, borderWidth: 1, borderColor: c.accentBorder },
-    timeOn: { borderWidth: 1.5, borderColor: c.accent, backgroundColor: c.accentSoft },
-    timeText: { fontFamily: fonts.semibold, fontSize: 13.5, color: c.text },
-    addr: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-      padding: 13,
-      marginBottom: 8,
-      borderRadius: 16,
-      backgroundColor: c.card,
-      borderWidth: 1,
-      borderColor: c.accentBorder,
-    },
-    addrOn: { borderWidth: 1.5, borderColor: c.accent, backgroundColor: c.isDark ? 'rgba(255,255,255,0.05)' : '#F5F8FF' },
+    time: { width: '31.5%', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, paddingVertical: 12, borderRadius: 16 },
+    timePast: { backgroundColor: c.isDark ? 'rgba(255,255,255,0.03)' : 'rgba(232,237,246,0.9)', borderColor: 'transparent' },
+    timeText: { fontFamily: fonts.semibold, fontSize: 15, color: c.text },
+    pastText: { color: c.placeholder },
+
+    addr: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, marginBottom: 8, borderRadius: 18 },
+    addrIcon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft },
+    addrIconOn: { backgroundColor: c.accent },
     addrText: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: c.text },
     radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: c.iconMuted },
     radioOn: { borderWidth: 5, borderColor: c.accent },
-    newAddr: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      padding: 12,
-      borderRadius: 16,
-      borderWidth: 1.5,
-      borderStyle: 'dashed',
-      borderColor: c.accentBorder,
-    },
+    newAddr: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, padding: 12, borderRadius: 18, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.accentBorder },
     newAddrOn: { borderColor: c.accent, backgroundColor: c.accentSoft },
     newText: { fontFamily: fonts.semibold, fontSize: 14, color: c.accentText },
     newForm: { marginTop: 10 },
     label: { fontFamily: fonts.semibold, fontSize: 13.5, color: c.text },
-    textarea: {
-      minHeight: 100,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: c.accentBorder,
-      backgroundColor: c.card,
-      padding: 14,
-      fontFamily: fonts.regular,
-      fontSize: 15,
-      color: c.ink,
-      textAlignVertical: 'top',
-    },
+
+    textarea: { minHeight: 100, borderRadius: 18, padding: 14, fontFamily: fonts.regular, fontSize: 15, color: c.ink, textAlignVertical: 'top' },
     error: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, padding: 12, borderRadius: 14, backgroundColor: c.dangerBg, borderWidth: 1, borderColor: c.dangerBorder },
     errorText: { flex: 1, fontFamily: fonts.semibold, fontSize: 13, color: c.dangerText },
   });
+};

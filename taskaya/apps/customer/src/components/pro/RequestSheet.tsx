@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { ReactNode, useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, Text, TextInput, View } from 'react-native';
 import { addrOf, Btn, custOf, IconName, money, NEW_STATUSES, StatusBadge, svcOf, toNum, useProStyles, whenOf } from '@/components/pro/ProUI';
-import { isRTL, tr } from '@/i18n';
+import { tr } from '@/i18n';
 import { ProBooking, sendProQuote, setProStatus } from '@/lib/provider';
 import { useTheme } from '@/providers/ThemeProvider';
+import { ProSheet } from '@/components/pro/ProSheet';
 
 function Row({ icon, label, children }: { icon: IconName; label: string; children: ReactNode }) {
   const { c } = useTheme();
@@ -67,23 +67,7 @@ export function RequestSheet({ b, initialMode = null, onClose, onDone }: { b: Pr
   ];
 
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <View style={{ flex: 1, direction: isRTL ? 'rtl' : 'ltr' }}>
-        <Pressable style={[StyleSheet.absoluteFill, s.backdrop]} onPress={onClose} accessibilityLabel={tr('إغلاق', 'Close')} />
-        <View style={s.wrap}>
-          <View style={[s.sheet, { backgroundColor: c.isDark ? '#151A24' : '#FFFFFF', borderColor: c.accentBorder, shadowColor: c.accent }]}>
-            <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.accent} />
-            <ScrollView contentContainerStyle={s.sheetBody} bounces={false} keyboardShouldPersistTaps="handled">
-              <View style={s.topRow}>
-                <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.iconBox}>
-                  <Ionicons name="construct" size={20} color="#FFFFFF" />
-                </LinearGradient>
-                <Text style={s.sheetTitle} numberOfLines={2}>{svcOf(b)}</Text>
-                <Pressable onPress={onClose} hitSlop={10} style={s.close} accessibilityLabel={tr('إغلاق', 'Close')}>
-                  <Ionicons name="close" size={20} color={c.accentText} />
-                </Pressable>
-              </View>
-
+    <ProSheet icon={b.status === 'in_progress' ? 'construct' : NEW_STATUSES.includes(b.status) ? 'flash' : 'clipboard'} title={svcOf(b)} hint={custOf(b)} onClose={onClose}>
               <View style={s.badgeRow}>
                 <StatusBadge status={b.status} />
                 <View style={s.numPill}>
@@ -221,11 +205,7 @@ export function RequestSheet({ b, initialMode = null, onClose, onDone }: { b: Pr
               ) : null}
 
               {err ? <Text style={s.err}>{err}</Text> : null}
-            </ScrollView>
-          </View>
-        </View>
-      </View>
-    </Modal>
+    </ProSheet>
   );
 }
 

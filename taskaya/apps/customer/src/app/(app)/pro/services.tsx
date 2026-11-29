@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { GlassLayers, WEB_GLASS } from '@/components/pro/glass';
+import { ProEmpty, SoftBadge } from '@/components/pro/ProGlass';
+import { HeaderPill, HeaderRow, HeaderStat, HeaderTitle, ProScreen } from '@/components/pro/ProScreen';
 import { Btn, IconName, L, money, useProStyles } from '@/components/pro/ProUI';
-import { Screen } from '@/components/ui/Screen';
 import { ListSkeleton } from '@/components/ui/Skeleton';
 import { tr } from '@/i18n';
 import { durOf, getMyServices, MyService, nameOf, PRICING, REVIEW, reviewOf, toggleService } from '@/lib/proServices';
@@ -48,22 +49,33 @@ export default function ProServices() {
     : undefined;
   const add = () => router.push('/service-form');
 
+  const live = (rows ?? []).filter((r) => reviewOf(r) === 'approved').length;
+  const header = (
+    <>
+      <HeaderTitle
+        title={tr('خدماتي', 'My services')}
+        sub={subtitle ?? tr('الخدمات اللي بتقدّمها للعملاء', 'The services you offer')}
+        right={<HeaderPill on role="button" icon="add" label={tr('إضافة خدمة', 'Add a service')} onPress={add} />}
+      />
+      <HeaderRow>
+        <HeaderStat num={rows ? String(rows.length) : '…'} label={tr('خدمة', 'Services')} />
+        <HeaderStat num={rows ? String(live) : '…'} label={tr('مفعّلة', 'Live')} />
+        <HeaderStat num={rows ? String(pending) : '…'} label={tr('في المراجعة', 'In review')} />
+      </HeaderRow>
+    </>
+  );
+
   return (
-    <Screen hero title={tr('خدماتي', 'My services')} subtitle={subtitle}>
-      <Btn title={tr('إضافة خدمة', 'Add a service')} icon="add-circle-outline" onPress={add} />
-      <View style={{ height: 14 }} />
+    <ProScreen header={header}>
       {err ? <Text style={[s.err, { marginBottom: 10 }]}>{err}</Text> : null}
       {rows === null ? <ListSkeleton rows={3} height={150} /> : null}
       {rows !== null && rows.length === 0 ? (
-        <View style={s.emptyWrap}>
-          <View style={s.emptyIcon}>
-            <Ionicons name="briefcase-outline" size={32} color={c.accent} />
-          </View>
-          <Text style={s.emptyTitle}>{tr('لسه مضفتش خدمات', 'No services yet')}</Text>
-          <Text style={s.emptySub}>
-            {tr('ضيف أول خدمة، وبعد ما الإدارة توافق هتظهر للعملاء ويبدأوا يحجزوا.', 'Add your first service. Once approved, customers can book it.')}
-          </Text>
-        </View>
+        <ProEmpty
+          icon="briefcase-outline"
+          title={tr('لسه مضفتش خدمات', 'No services yet')}
+          sub={tr('ضيف أول خدمة، وبعد ما الإدارة توافق هتظهر للعملاء ويبدأوا يحجزوا.', 'Add your first service. Once approved, customers can book it.')}
+          action={<Btn title={tr('إضافة خدمة', 'Add a service')} icon="add-circle-outline" onPress={add} />}
+        />
       ) : null}
       {(rows ?? []).map((r) => (
         <ServiceCard
@@ -74,7 +86,7 @@ export default function ProServices() {
           onToggle={() => toggle(r)}
         />
       ))}
-    </Screen>
+    </ProScreen>
   );
 }
 
@@ -87,20 +99,18 @@ function ServiceCard({ r, busy, onEdit, onToggle }: { r: MyService; busy: boolea
   const sub = r.service?.sub;
   const dur = durOf(r.estimated_duration_minutes);
   return (
-    <View style={[s.card, k === 'pending' && { borderColor: rv.color + '88' }, k === 'paused' && { opacity: 0.85 }]}>
+    <View style={[s.card, WEB_GLASS]}>
+      <GlassLayers />
       <View style={s.body}>
         <View style={s.topRow}>
-          <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.iconBox}>
-            <Ionicons name="briefcase" size={20} color="#FFFFFF" />
-          </LinearGradient>
+          <View style={s.iconBox}>
+            <Ionicons name={k === 'paused' ? 'pause' : 'briefcase'} size={19} color={k === 'paused' ? c.iconMuted : c.accentText} />
+          </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={s.title} numberOfLines={2}>{nameOf(r.service) || r.title || '—'}</Text>
             {sub ? <Text style={s.lSub} numberOfLines={1}>{[nameOf(sub.cat), nameOf(sub)].filter(Boolean).join(' · ')}</Text> : null}
           </View>
-          <View style={[s.badge, { backgroundColor: rv.color + '1A', borderColor: rv.color + '55' }]}>
-            <Ionicons name={rv.icon as IconName} size={13} color={rv.color} />
-            <Text style={[s.badgeText, { color: rv.color }]}>{L(rv)}</Text>
-          </View>
+          <SoftBadge color={rv.color} icon={rv.icon as IconName} label={L(rv)} />
         </View>
 
         <View style={st.meta}>
@@ -153,7 +163,7 @@ function ServiceCard({ r, busy, onEdit, onToggle }: { r: MyService; busy: boolea
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     meta: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-    pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: c.accentSoft, borderWidth: 1, borderColor: c.accentBorder },
+    pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: c.accentSoft },
     pillText: { fontFamily: fonts.semibold, fontSize: 12.5, color: c.accentText },
     hint: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     hintText: { flex: 1, fontFamily: fonts.regular, fontSize: 12.5, color: c.textSecondary },

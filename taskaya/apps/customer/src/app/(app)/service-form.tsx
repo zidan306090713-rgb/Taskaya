@@ -3,6 +3,8 @@ import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GlowBg } from '@/components/home/GlowBg';
+import { WEB_GLASS, WEB_PRESS } from '@/components/pro/glass';
 import { Btn, L, toNum, useProStyles } from '@/components/pro/ProUI';
 import { GradientHeader } from '@/components/ui/GradientHeader';
 import { ListSkeleton } from '@/components/ui/Skeleton';
@@ -20,8 +22,13 @@ function Chip({ on, label, onPress }: { on: boolean; label: string; onPress: () 
   const { c } = useTheme();
   const s = useProStyles();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[s.chip, on && { backgroundColor: c.accent, borderColor: c.accent }]}>
-      <Text style={[s.chipText, on && { color: '#FFFFFF' }]}>{label}</Text>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      style={({ hovered }: { hovered?: boolean }) => [s.chip, WEB_PRESS, hovered && !on && { borderColor: c.accent }, on && { backgroundColor: c.accentSoft, borderColor: c.accent, shadowColor: c.accent, shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }]}
+    >
+      <Text style={[s.chipText, on && { fontFamily: fonts.bold, color: c.accentText }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -100,6 +107,7 @@ export default function ServiceForm() {
   return (
     <View style={{ flex: 1 }}>
       <Stack.Screen options={{ headerShown: false }} />
+      <GlowBg />
       <GradientHeader
         title={orig ? tr('تعديل خدمة', 'Edit service') : tr('إضافة خدمة', 'Add a service')}
         subtitle={tr('الإدارة بتراجعها قبل ما تظهر للعملاء', 'TASKAYA reviews it before customers can see it')}
@@ -128,7 +136,7 @@ export default function ServiceForm() {
                 </View>
               ) : null}
 
-              <View style={s.panel}>
+              <View style={[s.panel, WEB_GLASS]}>
                 <Text style={st.label}>{tr('١ · القسم', '1 · Category')}</Text>
                 <View style={s.chips}>
                   {cats.map((x) => (
@@ -165,7 +173,7 @@ export default function ServiceForm() {
                 ) : null}
               </View>
 
-              <View style={s.panel}>
+              <View style={[s.panel, WEB_GLASS]}>
                 <Text style={st.label}>{tr('طريقة التسعير', 'Pricing')}</Text>
                 <View style={s.chips}>
                   {MODELS.map((m) => (
@@ -195,7 +203,7 @@ export default function ServiceForm() {
                 </View>
               </View>
 
-              <View style={s.panel}>
+              <View style={[s.panel, WEB_GLASS]}>
                 <Text style={st.label}>{tr('وصف الخدمة (اختياري)', 'Description (optional)')}</Text>
                 <TextInput
                   style={[s.input, st.area]}

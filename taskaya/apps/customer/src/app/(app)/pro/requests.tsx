@@ -1,18 +1,17 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { oldestFirst } from '@/components/pro/Ago';
-import { Btn, L, NEW_STATUSES, ProCard, useProStyles } from '@/components/pro/ProUI';
+import { ProEmpty, ProError } from '@/components/pro/ProGlass';
+import { HeaderCount, HeaderPill, HeaderTitle, ProScreen } from '@/components/pro/ProScreen';
+import { L, NEW_STATUSES, ProCard } from '@/components/pro/ProUI';
 import { RequestSheet } from '@/components/pro/RequestSheet';
 import { usePullRefresh } from '@/components/ui/Refresh';
-import { Screen } from '@/components/ui/Screen';
 import { ListSkeleton } from '@/components/ui/Skeleton';
 import { tr } from '@/i18n';
 import { getProBookings, ProBooking } from '@/lib/provider';
 import { useOnPush } from '@/lib/push';
 import { useAuth } from '@/providers/AuthProvider';
-import { useTheme } from '@/providers/ThemeProvider';
 
 type Filter = 'new' | 'waiting' | 'confirmed' | 'active' | 'done';
 const FILTERS: { k: Filter; ar: string; en: string; statuses: string[] }[] = [
@@ -32,8 +31,6 @@ function sortFor(k: Filter) {
 }
 
 export default function ProRequests() {
-  const { c } = useTheme();
-  const s = useProStyles();
   const { session } = useAuth();
   const uid = session?.user.id ?? '';
   const [list, setList] = useState<ProBooking[] | null>(null);
@@ -90,52 +87,56 @@ export default function ProRequests() {
   const shown = sorter ? filtered.sort(sorter) : filtered;
   const open = list?.find((b) => b.id === openId) ?? null;
 
-  return (
-    <Screen hero title={tr('الطلبات', 'Requests')} refreshControl={refreshControl}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filters}>
+  const header = (
+    <>
+      <HeaderTitle
+        title={tr('الطلبات', 'Requests')}
+        sub={tr('ردّ على الطلبات وتابع شغلك', 'Reply to requests and track your jobs')}
+        right={list ? <HeaderCount n={list.length} /> : null}
+      />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={st.filters} contentContainerStyle={st.filtersIn}>
         {FILTERS.map((f) => {
-          const on = f.k === filter;
           const n = (list ?? []).filter((b) => f.statuses.includes(b.status)).length;
-          return (
-            <Pressable key={f.k} style={[s.filter, on && s.filterOn]} onPress={() => setFilter(f.k)}>
-              <Text style={[s.filterText, on && s.filterTextOn]}>
-                {L(f)}
-                {n ? ` · ${n}` : ''}
-              </Text>
-            </Pressable>
-          );
+          return <HeaderPill key={f.k} on={f.k === filter} label={`${L(f)}${n ? ` · ${n}` : ''}`} onPress={() => setFilter(f.k)} />;
         })}
       </ScrollView>
+    </>
+  );
 
-      {loadErr ? (
-        <View style={s.panel}>
-          <Text style={s.err}>{tr('مقدرناش نجيب الطلبات — اتأكد من النت وحاول تاني.', "Couldn't load requests — check your connection.")}</Text>
-          <Btn title={tr('حاول تاني', 'Try again')} icon="refresh" kind="ghost" onPress={() => void load(true)} />
-        </View>
-      ) : null}
-      {list === null && !loadErr ? <ListSkeleton rows={3} height={150} /> : null}
+  return (
+    <ProScreen
+      header={header}
+      refreshControl={refreshControl}
+      overlay={
+        open ? (
+          <RequestSheet
+            b={open}
+            onClose={() => setOpenId(null)}
+            onDone={() => {
+              setOpenId(null);
+              void load(true);
+            }}
+          />
+        ) : null
+      }
+    >
+      {loadErr ? <ProError onRetry={() => void load(true)} /> : null}
+      {list === null && !loadErr ? <ListSkeleton rows={3} height={116} /> : null}
       {list !== null && !loadErr && shown.length === 0 ? (
-        <View style={s.emptyWrap}>
-          <View style={s.emptyIcon}>
-            <Ionicons name="clipboard-outline" size={30} color={c.accentText} />
-          </View>
-          <Text style={s.emptyTitle}>{tr('مفيش طلبات هنا', 'Nothing here')}</Text>
-          <Text style={s.emptySub}>{tr('أول ما يجيلك طلب هيظهر هنا ويوصلك إشعار', 'New requests show up here with a notification')}</Text>
-        </View>
+        <ProEmpty
+          icon="clipboard-outline"
+          title={tr('مفيش طلبات هنا', 'Nothing here')}
+          sub={tr('أول ما يجيلك طلب هيظهر هنا ويوصلك إشعار', 'New requests show up here with a notification')}
+        />
       ) : null}
       {shown.map((b) => (
         <ProCard key={b.id} b={b} onOpen={() => setOpenId(b.id)} />
       ))}
-      {open ? (
-        <RequestSheet
-          b={open}
-          onClose={() => setOpenId(null)}
-          onDone={() => {
-            setOpenId(null);
-            void load(true);
-          }}
-        />
-      ) : null}
-    </Screen>
+    </ProScreen>
   );
 }
+
+const st = StyleSheet.create({
+  filters: { marginHorizontal: -20, flexGrow: 0 },
+  filtersIn: { gap: 8, paddingHorizontal: 20 },
+});

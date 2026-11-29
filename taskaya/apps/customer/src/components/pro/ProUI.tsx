@@ -1,7 +1,8 @@
 import { Ago } from '@/components/pro/Ago';
+import { ghostBg, ghostBorder, glassCard, GlassLayers, glassOn, WEB_GLASS, WEB_PRESS } from '@/components/pro/glass';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ComponentProps, useMemo } from 'react';
+import { ComponentProps, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { isRTL, lang, tr } from '@/i18n';
 import type { ProBooking } from '@/lib/provider';
@@ -56,11 +57,12 @@ export function useProStyles() {
 }
 
 export function StatusBadge({ status }: { status: string }) {
+  const { c } = useTheme();
   const s = useProStyles();
   const st = PRO_STATUS[status] ?? { ar: status, en: status, color: '#64748B', icon: 'ellipse-outline' as IconName };
   return (
-    <View style={[s.badge, { backgroundColor: st.color + '1A', borderColor: st.color + '55' }]}>
-      <Ionicons name={st.icon} size={13} color={st.color} />
+    <View style={[s.badge, { backgroundColor: st.color + (c.isDark ? '2E' : '1A') }]}>
+      <Ionicons name={st.icon} size={12} color={st.color} />
       <Text style={[s.badgeText, { color: st.color }]} numberOfLines={1}>{L(st)}</Text>
     </View>
   );
@@ -105,87 +107,81 @@ export function Btn({
   );
 }
 
-// كارت الطلب في القوايم
+// كارت الطلب في القوايم: نفس كارت الرئيسية (زجاج) من غير الزراير
+const TILE_ICON: Record<string, IconName> = {
+  awaiting_customer_approval: 'hourglass',
+  confirmed: 'calendar',
+  in_progress: 'construct',
+  completed: 'checkmark-done',
+  cancelled: 'close',
+  rejected: 'ban',
+};
 export function ProCard({ b, onOpen }: { b: ProBooking; onOpen: () => void }) {
   const { c } = useTheme();
   const s = useProStyles();
+  const [hover, setHover] = useState(false);
   const hot = NEW_STATUSES.includes(b.status);
   const when = whenOf(b.scheduled_at);
   const area = areaOf(b);
   const price = b.final_price ?? b.quoted_price;
   return (
-    <View style={[s.card, hot && s.cardHot]}>
-      <Pressable onPress={onOpen} accessibilityRole="button" style={({ pressed }) => pressed && { opacity: 0.85 }}>
-        <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.accent} />
-        <View style={s.body}>
-          <View style={s.topRow}>
-            <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.iconBox}>
-              <Ionicons name="construct" size={20} color="#FFFFFF" />
-            </LinearGradient>
-            <Text style={s.title} numberOfLines={2}>{svcOf(b)}</Text>
-            <StatusBadge status={b.status} />
-          </View>
-          <View style={s.infoRow}>
-            <Ionicons name="person-outline" size={16} color={c.iconMuted} />
-            <Text style={s.infoText} numberOfLines={1}>{custOf(b)}{area ? ` · ${area}` : ''}</Text>
-          </View>
-          {when ? (
-            <View style={s.infoRow}>
-              <Ionicons name="calendar-outline" size={16} color={c.iconMuted} />
-              <Text style={s.infoText}>{when}</Text>
-            </View>
-          ) : null}
-          {hot ? (
-            <View style={s.infoRow}>
-              <Ionicons name="time-outline" size={16} color="#D97706" />
-              <Text style={[s.infoText, { color: '#D97706' }]}><Ago iso={b.created_at} /></Text>
-            </View>
-          ) : null}
-          <View style={s.divider} />
-          <View style={s.bottomRow}>
-            <View style={s.numPill}>
-              <Text style={s.numText}>#{b.booking_number}</Text>
-            </View>
-            <Text style={[s.price, price == null && s.priceMuted]}>
-              {price != null ? money(price) : tr('محتاج عرض سعر', 'Needs a quote')}
-            </Text>
-          </View>
+    <Pressable
+      onPress={onOpen}
+      onHoverIn={() => setHover(true)}
+      onHoverOut={() => setHover(false)}
+      accessibilityRole="button"
+      accessibilityLabel={svcOf(b)}
+      style={({ pressed }) => [s.card, s.pcCard, WEB_GLASS, WEB_PRESS, hover && glassOn(c), pressed && { transform: [{ scale: 0.99 }] }]}
+    >
+      <GlassLayers />
+      <View style={s.pcTile}>
+        <LinearGradient colors={hot ? c.gradient : c.placeholderGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, s.pcCenter]}>
+          <Ionicons name={hot ? 'flash' : (TILE_ICON[b.status] ?? 'construct')} size={26} color={hot ? '#FFFFFF' : c.accentText} />
+        </LinearGradient>
+        <View style={s.pcNum}>
+          <Text style={s.pcNumText}>#{b.booking_number}</Text>
         </View>
-      </Pressable>
-    </View>
+      </View>
+      <View style={s.pcInfo}>
+        <View>
+          <Text style={s.pcName} numberOfLines={1}>{svcOf(b)}</Text>
+          <Text style={s.pcDesc} numberOfLines={1}>{custOf(b)}{area ? ` · ${area}` : ''}</Text>
+          {hot ? (
+            <Text style={[s.pcDesc, s.pcAgo]} numberOfLines={1}><Ago iso={b.created_at} /></Text>
+          ) : when ? (
+            <Text style={s.pcDesc} numberOfLines={1}>{when}</Text>
+          ) : null}
+        </View>
+        <View style={s.pcBottom}>
+          <Text style={[s.price, { flexShrink: 1 }, price == null && s.priceMuted]} numberOfLines={1}>
+            {price != null ? money(price) : tr('محتاج عرض سعر', 'Needs a quote')}
+          </Text>
+          <StatusBadge status={b.status} />
+        </View>
+      </View>
+    </Pressable>
   );
 }
 
 export const makeProStyles = (c: Palette) =>
   StyleSheet.create({
-    card: {
-      borderRadius: 22,
-      overflow: 'hidden',
-      marginBottom: spacing.md,
-      backgroundColor: c.card,
-      borderWidth: 1.5,
-      borderColor: c.accentBorder,
-      shadowColor: c.shadow,
-      shadowOpacity: c.isDark ? 0.24 : 0.16,
-      shadowRadius: 16,
-      shadowOffset: { width: 0, height: 8 },
-      elevation: 0,
-    },
-    cardHot: { borderWidth: 2, borderColor: c.accent },
-    accent: { height: 4 },
+    card: { ...glassCard(c), marginBottom: 12 },
+    pcCard: { flexDirection: 'row', gap: 12, padding: 10 },
+    pcTile: { width: 84, height: 96, borderRadius: 16, overflow: 'hidden', backgroundColor: c.fieldBg },
+    pcCenter: { alignItems: 'center', justifyContent: 'center' },
+    pcNum: { position: 'absolute', bottom: 7, end: 7, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: c.card },
+    pcNumText: { fontFamily: fonts.semibold, fontSize: 11.5, color: c.ink },
+    pcInfo: { flex: 1, paddingVertical: 4, justifyContent: 'space-between' },
+    pcName: { fontFamily: fonts.bold, fontSize: 16, color: c.text },
+    pcDesc: { fontFamily: fonts.regular, fontSize: 12.5, lineHeight: 19, color: c.textSecondary, marginTop: 3 },
+    pcAgo: { fontFamily: fonts.semibold, color: '#D97706' },
+    pcBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 6 },
+        accent: { height: 4 },
     body: { padding: 16, gap: 10 },
     topRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    iconBox: {
-      width: 42,
-      height: 42,
-      borderRadius: 14,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: 'rgba(255,255,255,0.55)',
-    },
+    iconBox: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft },
     title: { flex: 1, fontFamily: fonts.bold, fontSize: 16, color: c.text },
-    badge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1, maxWidth: 170 },
+    badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, maxWidth: 170 },
     badgeText: { fontFamily: fonts.semibold, fontSize: 11.5 },
     infoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     infoText: { flex: 1, fontFamily: fonts.regular, fontSize: 13.5, color: c.textSecondary },
@@ -215,21 +211,21 @@ export const makeProStyles = (c: Palette) =>
     sheetTitle: { flex: 1, fontFamily: fonts.bold, fontSize: 18, color: c.text },
     close: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft },
     badgeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    details: { gap: 10, padding: 14, borderRadius: 16, backgroundColor: c.fieldBg, borderWidth: 1, borderColor: c.fieldBorder },
+    details: { gap: 10, padding: 14, borderRadius: 18, backgroundColor: ghostBg(c), borderWidth: 1, borderColor: ghostBorder(c) },
     dRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     dIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft },
     dLabel: { fontFamily: fonts.regular, fontSize: 13, color: c.textSecondary, minWidth: 74 },
     dValue: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: c.ink, textAlign: isRTL ? 'left' : 'right' },
     reason: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 14, backgroundColor: c.dangerBg, borderWidth: 1, borderColor: c.dangerBorder },
     reasonText: { flex: 1, fontFamily: fonts.semibold, fontSize: 13.5, color: c.dangerText },
-    box: { padding: 14, borderRadius: 16, backgroundColor: c.accentSoft, borderWidth: 1, borderColor: c.accentBorder, gap: 10 },
+    box: { padding: 14, borderRadius: 18, backgroundColor: c.accentSoft, borderWidth: 1, borderColor: c.accentBorder, gap: 10 },
     boxHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     boxTitle: { fontFamily: fonts.bold, fontSize: 14.5, color: c.accentText },
     boxText: { fontFamily: fonts.regular, fontSize: 13.5, color: c.textSecondary },
     input: {
-      backgroundColor: c.fieldBg,
+      backgroundColor: c.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.75)',
       borderWidth: 1,
-      borderColor: c.fieldBorder,
+      borderColor: ghostBorder(c),
       borderRadius: 14,
       paddingHorizontal: 14,
       minHeight: 48,
@@ -239,14 +235,14 @@ export const makeProStyles = (c: Palette) =>
       textAlign: isRTL ? 'right' : 'left',
     },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: c.chipBg, borderWidth: 1, borderColor: c.chipBorder },
+    chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: ghostBg(c), borderWidth: 1, borderColor: ghostBorder(c) },
     chipText: { fontFamily: fonts.semibold, fontSize: 12.5, color: c.ink },
     err: { fontFamily: fonts.semibold, fontSize: 13, color: c.dangerText },
     actions: { gap: 10 },
     btnRow: { flexDirection: 'row', gap: 10 },
     btnWrap: { flex: 1 },
     btn: { height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-    btnGhost: { backgroundColor: c.chipBg, borderWidth: 1, borderColor: c.chipBorder },
+    btnGhost: { backgroundColor: ghostBg(c), borderWidth: 1, borderColor: ghostBorder(c) },
     btnInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     btnText: { fontFamily: fonts.bold, fontSize: 14.5 },
 
@@ -262,12 +258,12 @@ export const makeProStyles = (c: Palette) =>
     emptySub: { fontFamily: fonts.regular, fontSize: 13.5, color: c.textSecondary, textAlign: 'center' },
 
     // الرئيسية + المحفظة
-    panel: { padding: 16, borderRadius: 20, backgroundColor: c.card, borderWidth: 1.5, borderColor: c.accentBorder, marginBottom: spacing.md, gap: 8 },
+    panel: { ...glassCard(c), padding: 16, marginBottom: 12, gap: 8 },
     panelRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     panelTitle: { flex: 1, fontFamily: fonts.bold, fontSize: 15.5, color: c.text },
     panelSub: { fontFamily: fonts.regular, fontSize: 12.5, color: c.textSecondary },
     stats: { flexDirection: 'row', gap: 10, marginBottom: spacing.md },
-    stat: { flex: 1, padding: 14, borderRadius: 18, backgroundColor: c.card, borderWidth: 1.5, borderColor: c.accentBorder, gap: 6 },
+    stat: { ...glassCard(c), flex: 1, padding: 14, gap: 6 },
     statNum: { fontFamily: fonts.bold, fontSize: 22, color: c.text },
     statLabel: { fontFamily: fonts.regular, fontSize: 12, color: c.textSecondary },
     section: { fontFamily: fonts.bold, fontSize: 16, color: c.text, marginBottom: 10, marginTop: 4 },

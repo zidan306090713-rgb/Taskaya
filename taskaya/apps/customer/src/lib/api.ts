@@ -58,6 +58,8 @@ export async function getCategories(): Promise<Category[]> {
   const { data } = await supabase
     .from('service_categories')
     .select('id, name_ar, name_en, description_ar, description_en')
+    .eq('is_active', true)
+    .eq('is_active', true)
     .order('sort_order');
   return data ?? [];
 }

@@ -135,7 +135,7 @@ export default function Home() {
           <Text style={styles.tagline}>{t('tagline')}</Text>
                     <View style={styles.tools}>
         {/* ===== كبسولات الأقسام ===== */}
-        {!searching ? <CatTiles cats={cats} catId={catId} onPick={pickCat} icon={catIcon} name={catName} /> : null}
+        {!searching && cats.length > 1 ? <CatTiles cats={cats} catId={catId} onPick={pickCat} icon={catIcon} name={catName} /> : null}
 
         {/* ===== البحث العايم ===== */}
         <View style={styles.search}>

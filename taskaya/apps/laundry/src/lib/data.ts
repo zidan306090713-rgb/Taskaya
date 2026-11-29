@@ -1,0 +1,367 @@
+// ===== كل كلام البوابة مع Supabase في الملف ده بس =====
+// الصفحات مابتكلمش supabase خالص — بتنادي الدوال اللي هنا وبتاخد أشكال بيانات ثابتة (Order / LedgerRow / Laundry).
+// لما الحالات والـ RPCs تتغير في الـ migration الجديدة: عدّل هنا (+ status.ts) بس.
+//
+// الجداول والدوال المستخدمة (نفس اللي تطبيق الموبايل بيستخدمها):
+//   auth: signInWithPassword({ phone, password }) — نفس create-provider (موبايل + كلمة سر)
+//   rpc laundry_orders() — طلباتي (تليفون/عنوان العميل null لحد ما الطلب يتقبل)
+//   rpc send_quote(p_booking, p_price, p_note)
+//   rpc provider_set_status(p_booking, p_status, p_reason)
+//   provider_ledger — RLS: provider_id = auth.uid()
+//   provider_profiles — RLS: provider_update_own (الموقع ونطاق الخدمة للأدمن بس: ADMIN_ONLY_FIELDS)
+//   storage: bucket providers — المغسلة ترفع تحت <uid>/ بس (جوه الـ bucket)
+import { createClient, type Session } from '@supabase/supabase-js';
+
+export type { Session };
+import { cancelStatusFor, canConfirm } from './status';
+
+const url = import.meta.env.VITE_SUPABASE_URL as string;
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string; // anon بس — ممنوع service_role هنا
+if (!url || !key) throw new Error('Missing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY in .env.local');
+
+const supabase = createClient(url, key, {
+  auth: { persistSession: true, autoRefreshToken: true, storageKey: 'taskaya-laundry-auth' },
+});
+
+// ================= الدخول =================
+
+const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+// زي lib/phone.ts في التطبيق: 01012345678 / +201012345678 / أرقام عربي → +20XXXXXXXXXX
+export function normalizeEgyptPhone(input: string): string | null {
+  let d = input.replace(/[٠-٩]/g, (c) => String(AR_DIGITS.indexOf(c))).replace(/[^\d+]/g, '');
+  if (d.startsWith('+')) d = d.slice(1);
+  if (d.startsWith('0020')) d = d.slice(4);
+  else if (d.startsWith('20')) d = d.slice(2);
+  else if (d.startsWith('0')) d = d.slice(1);
+  return /^1[0125]\d{8}$/.test(d) ? `+20${d}` : null;
+}
+
+export const isLaundryAccount = (s: Session | null) => s?.user?.user_metadata?.role === 'provider';
+
+export async function signIn(phone: string, password: string): Promise<string | null> {
+  const e164 = normalizeEgyptPhone(phone);
+  if (!e164) return 'رقم الموبايل مش صحيح';
+  const { error } = await supabase.auth.signInWithPassword({ phone: e164, password });
+  if (!error) return null;
+  if (/invalid login credentials/i.test(error.message)) return 'رقم الموبايل أو كلمة السر غلط';
+  if (/fetch|network/i.test(error.message)) return 'مفيش اتصال بالنت، حاول تاني';
+  return 'حصلت مشكلة في الدخول، حاول تاني';
+}
+
+export async function signOut() {
+  await supabase.auth.signOut();
+}
+
+// بيرجّع دالة لإلغاء الاشتراك
+export function onSessionChange(cb: (s: Session | null) => void): () => void {
+  const { data } = supabase.auth.onAuthStateChange((event, session) => {
+    if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+      // setTimeout: مانناديش supabase تاني جوه الـ callback نفسه
+      setTimeout(() => cb(session), 0);
+    }
+  });
+  return () => data.subscription.unsubscribe();
+}
+
+// ================= الطلبات =================
+
+export type Order = {
+  id: string;
+  number: number;
+  status: string;
+  createdAt: string;
+  scheduledAt: string | null;
+  serviceName: string | null;
+  requestText: string | null; // كلام العميل
+  price: number | null; // السعر الحالي (النهائي أو آخر عرض)
+  quoteNote: string | null;
+  quoteRejectReason: string | null; // العميل رفض العرض — ده سببه
+  needsQuote: boolean; // الطلب لازم عرض سعر قبل التأكيد
+  canConfirmDirect: boolean; // ينفع يتأكد بالسعر المكتوب من غير عرض
+  cancelReason: string | null;
+  commission: number | null; // بتتثبت من السيرفر أول ما الطلب يتقبل — مابنحسبهاش
+  accepted: boolean;
+  distanceKm: number | null;
+  customerName: string | null;
+  customerPhone: string | null; // +20… — null لحد ما الطلب يتقبل
+  address: string | null; // null لحد ما الطلب يتقبل
+  landmark: string | null;
+  mapUrl: string | null;
+};
+
+// شكل laundry_orders() (migration 033)
+type RawOrder = {
+  id: string;
+  booking_number: number;
+  status: string;
+  details: string | null;
+  scheduled_at: string | null;
+  pricing_model: string | null;
+  quoted_price: number | null;
+  final_price: number | null;
+  quote_note: string | null;
+  quote_reject_reason: string | null;
+  cancel_reason: string | null;
+  commission_amount: number | null;
+  accepted_at: string | null;
+  created_at: string;
+  updated_at: string | null;
+  service_name_ar: string | null;
+  service_name_en: string | null;
+  customer_name: string | null;
+  customer_phone: string | null;
+  address: {
+    label: string | null;
+    street: string | null;
+    building: string | null;
+    floor: string | null;
+    apartment: string | null;
+    notes: string | null;
+    latitude: number | null;
+    longitude: number | null;
+  } | null;
+  distance_km: number | null;
+};
+
+const num = (v: unknown) => (v == null || v === '' ? null : Number(v));
+
+function toOrder(b: RawOrder): Order {
+  const a = b.address;
+  const address = a
+    ? [a.label, a.street, a.building && `عمارة ${a.building}`, a.floor && `دور ${a.floor}`, a.apartment && `شقة ${a.apartment}`]
+        .filter(Boolean)
+        .join('، ') || null
+    : null;
+  const lat = num(a?.latitude);
+  const lng = num(a?.longitude);
+  const phone = b.customer_phone ? (b.customer_phone.startsWith('+') ? b.customer_phone : `+${b.customer_phone}`) : null;
+  const custom = b.pricing_model === 'custom_quote';
+  return {
+    id: b.id,
+    number: b.booking_number,
+    status: b.status,
+    createdAt: b.created_at,
+    scheduledAt: b.scheduled_at,
+    serviceName: b.service_name_ar,
+    requestText: b.details,
+    price: num(b.final_price ?? b.quoted_price),
+    quoteNote: b.quote_note,
+    quoteRejectReason: b.quote_reject_reason?.trim() || null,
+    needsQuote: custom,
+    canConfirmDirect: !custom && canConfirm(b.status),
+    cancelReason: b.cancel_reason,
+    commission: num(b.commission_amount),
+    accepted: !!b.accepted_at,
+    distanceKm: num(b.distance_km),
+    customerName: b.customer_name,
+    customerPhone: phone,
+    address,
+    landmark: a?.notes ?? null,
+    mapUrl: lat != null && lng != null ? `https://www.google.com/maps?q=${lat},${lng}` : null,
+  };
+}
+
+// طلبات المغسلة كلها — الـ RPC بيخبي تليفون وعنوان العميل لحد ما الطلب يتقبل
+export async function getOrders(): Promise<Order[]> {
+  const { data, error } = await supabase.rpc('laundry_orders');
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as RawOrder[]).map(toOrder);
+}
+
+function orderError(m: string): string {
+  if (m.includes('NOT_YOURS') || m.includes('NOT_ALLOWED')) return 'الطلب ده مش بتاعك';
+  if (m.includes('REASON_REQUIRED')) return 'اكتب السبب';
+  if (m.includes('NEEDS_QUOTE')) return 'الطلب ده محتاج عرض سعر الأول';
+  if (m.includes('WAITING_CUSTOMER')) return 'مستنيين رد العميل على العرض';
+  if (m.includes('BAD_STATUS')) return 'مينفعش تنقل الطلب للحالة دي';
+  if (m.includes('Invalid status transition')) return 'حالة الطلب اتغيرت، حدّث الصفحة';
+  if (m.includes('Price is required')) return 'لازم يكون فيه سعر متفق عليه قبل التسليم — ابعت عرض سعر الأول';
+  if (m.includes('NOT_FOUND')) return 'الطلب ده مش موجود، حدّث الصفحة';
+  if (m.includes('BAD_PRICE')) return 'اكتب سعر صحيح';
+  if (m.includes('QUOTE_NOT_ALLOWED')) return 'مينفعش تبعت عرض سعر للطلب ده دلوقتي';
+  if (/fetch|network/i.test(m)) return 'مفيش اتصال بالنت، حاول تاني';
+  return 'حصلت مشكلة، حاول تاني';
+}
+
+// بيرجّع null لو تمام، أو رسالة الخطأ بالعربي
+export async function sendQuote(orderId: string, price: number, note: string): Promise<string | null> {
+  if (!(price > 0)) return 'اكتب سعر صحيح';
+  const { error } = await supabase.rpc('send_quote', { p_booking: orderId, p_price: price, p_note: note.trim() || null });
+  return error ? orderError(error.message) : null;
+}
+
+export async function setOrderStatus(orderId: string, status: string): Promise<string | null> {
+  const { error } = await supabase.rpc('provider_set_status', { p_booking: orderId, p_status: status, p_reason: null });
+  return error ? orderError(error.message) : null;
+}
+
+export async function confirmOrder(orderId: string): Promise<string | null> {
+  return setOrderStatus(orderId, 'confirmed');
+}
+
+// الإلغاء بسبب: الطلب الجديد (pending) بيتسجل "مرفوض" (rejected)، والباقي "ملغي" (cancelled)
+export async function cancelOrder(order: Pick<Order, 'id' | 'status'>, reason: string): Promise<string | null> {
+  if (!reason.trim()) return 'اكتب السبب';
+  const st = cancelStatusFor(order.status);
+  const { error } = await supabase.rpc('provider_set_status', { p_booking: order.id, p_status: st, p_reason: reason.trim() });
+  return error ? orderError(error.message) : null;
+}
+
+// ================= المحفظة =================
+
+export type LedgerRow = {
+  id: string;
+  createdAt: string;
+  kind: string; // commission | online_earning | settlement | payout | adjustment
+  amount: number; // موجب = على المغسلة لتاسكاية
+  note: string | null;
+  orderNumber: number | null;
+};
+
+export async function getLedger(uid: string): Promise<LedgerRow[]> {
+  const { data, error } = await supabase
+    .from('provider_ledger')
+    .select('id, created_at, kind, amount, note, booking:bookings(booking_number)')
+    .eq('provider_id', uid)
+    .order('created_at', { ascending: false })
+    .limit(300);
+  if (error) throw new Error(error.message);
+  type Raw = { id: string; created_at: string; kind: string; amount: number; note: string | null; booking: { booking_number: number } | null };
+  return ((data ?? []) as unknown as Raw[]).map((r) => ({
+    id: r.id,
+    createdAt: r.created_at,
+    kind: r.kind,
+    amount: Number(r.amount),
+    note: r.note,
+    orderNumber: r.booking?.booking_number ?? null,
+  }));
+}
+
+// ================= بيانات المغسلة =================
+
+export type PriceUnit = 'piece' | 'sqm';
+
+export type Laundry = {
+  id: string;
+  name: string;
+  description: string | null;
+  address: string | null;
+  logoUrl: string | null;
+  coverUrl: string | null;
+  isAvailable: boolean;
+  hours: string | null;
+  howItWorks: string | null;
+  priceUnit: PriceUnit | null;
+  priceFrom: number | null;
+  // للعرض بس (الأدمن بس اللي يغيرها)
+  latitude: number | null;
+  longitude: number | null;
+  serviceRadiusKm: number | null;
+  status: string;
+  isVerified: boolean;
+  rating: number;
+  ratingCount: number;
+};
+
+export type LaundryEdit = Pick<
+  Laundry,
+  'name' | 'description' | 'address' | 'logoUrl' | 'coverUrl' | 'isAvailable' | 'hours' | 'howItWorks' | 'priceUnit' | 'priceFrom'
+>;
+
+const LAUNDRY_SELECT =
+  'id, business_name, description, business_address, logo_url, cover_url, is_available, hours, how_it_works, price_unit, price_from, latitude, longitude, service_radius_km, status, is_verified, rating_avg, rating_count';
+type RawLaundry = {
+  id: string;
+  business_name: string;
+  description: string | null;
+  business_address: string | null;
+  logo_url: string | null;
+  cover_url: string | null;
+  is_available: boolean;
+  hours: string | null;
+  how_it_works: string | null;
+  price_unit: string | null;
+  price_from: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  service_radius_km: number | null;
+  status: string;
+  is_verified: boolean;
+  rating_avg: number;
+  rating_count: number;
+};
+const toLaundry = (r: RawLaundry): Laundry => ({
+  id: r.id,
+  name: r.business_name,
+  description: r.description,
+  address: r.business_address,
+  logoUrl: r.logo_url,
+  coverUrl: r.cover_url,
+  isAvailable: r.is_available,
+  hours: r.hours,
+  howItWorks: r.how_it_works,
+  priceUnit: r.price_unit === 'piece' || r.price_unit === 'sqm' ? r.price_unit : null,
+  priceFrom: num(r.price_from),
+  latitude: num(r.latitude),
+  longitude: num(r.longitude),
+  serviceRadiusKm: num(r.service_radius_km),
+  status: r.status,
+  isVerified: r.is_verified,
+  rating: Number(r.rating_avg),
+  ratingCount: r.rating_count,
+});
+
+export async function getLaundry(uid: string): Promise<Laundry | null> {
+  const { data, error } = await supabase.from('provider_profiles').select(LAUNDRY_SELECT).eq('id', uid).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? toLaundry(data as RawLaundry) : null;
+}
+
+// الموقع ونطاق الخدمة (latitude / longitude / service_radius_km) مابيتبعتوش هنا — الأدمن بس
+export async function updateLaundry(uid: string, e: LaundryEdit): Promise<string | null> {
+  if (!e.name.trim()) return 'اكتب اسم المغسلة';
+  if (e.priceFrom != null && !(e.priceFrom >= 0)) return 'اكتب سعر صحيح';
+  const clean = (s: string | null) => (s ?? '').trim() || null;
+  // select بعد التعديل: لو الـ RLS رفضت بيرجع صفر صفوف من غير error — نعتبره فشل
+  const { data, error } = await supabase
+    .from('provider_profiles')
+    .update({
+      business_name: e.name.trim(),
+      description: clean(e.description),
+      business_address: clean(e.address),
+      logo_url: clean(e.logoUrl),
+      cover_url: clean(e.coverUrl),
+      is_available: e.isAvailable,
+      hours: clean(e.hours),
+      how_it_works: clean(e.howItWorks),
+      price_unit: e.priceUnit,
+      price_from: e.priceFrom,
+    })
+    .eq('id', uid)
+    .select('id')
+    .maybeSingle();
+  if (error) {
+    if (error.message.includes('ADMIN_ONLY_FIELDS')) return 'الموقع ونطاق الخدمة بيحددهم الأدمن';
+    return /fetch|network/i.test(error.message) ? 'مفيش اتصال بالنت، حاول تاني' : 'ماتحفظش، حاول تاني';
+  }
+  if (!data) return 'ماتحفظش، حاول تاني';
+  return null;
+}
+
+// رفع اللوجو/الغلاف في bucket "providers" — المسار جوه الـ bucket لازم يبدأ بالـ uid:
+//   <auth.uid()>/logo-<وقت>-<عشوائي>.<امتداد>   (الـ policy: (storage.foldername(name))[1] = auth.uid())
+// اسم جديد كل مرة + upsert: false (مابنكتبش فوق ملف موجود)
+// بيرجّع { url } أو { error } بالعربي
+export async function uploadLaundryImage(uid: string, file: File, kind: 'logo' | 'cover'): Promise<{ url?: string; error?: string }> {
+  if (!file.type.startsWith('image/')) return { error: 'اختار صورة' };
+  if (file.size > 5 * 1024 * 1024) return { error: 'الصورة أكبر من ٥ ميجا' };
+  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+  const path = `${uid}/${kind}-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+  const bucket = supabase.storage.from('providers');
+  const { error } = await bucket.upload(path, file, { contentType: file.type, upsert: false });
+  if (error) {
+    if (/row-level|policy|unauthorized|403/i.test(error.message)) return { error: 'رفع الصور لسه مش متاح — حط رابط الصورة لحد ما يتفتح' };
+    return { error: 'الصورة ماترفعتش، حاول تاني' };
+  }
+  return { url: bucket.getPublicUrl(path).data.publicUrl };
+}

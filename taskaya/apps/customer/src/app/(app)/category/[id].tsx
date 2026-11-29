@@ -42,6 +42,7 @@ export default function CategoryScreen() {
 
   useEffect(() => {
     let alive = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- show skeleton while the new category loads
     setList(null);
     getCategoryPage(id, active ?? undefined).then((r) => {
       if (!alive) return;

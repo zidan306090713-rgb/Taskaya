@@ -78,6 +78,7 @@ export default function Home() {
   const ver = useCatalogVersion();
   useEffect(() => {
     getCategories().then(setCats);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset cache when catalog/session changes
     setByCat({});
   }, [session, ver]);
 

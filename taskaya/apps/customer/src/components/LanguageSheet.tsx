@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { isRTL, Lang, lang, setLanguage, tr } from '@/i18n';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -20,7 +20,7 @@ export function LanguageSheet({ onClose }: { onClose: () => void }) {
   const [pick, setPick] = useState<Lang>(lang);
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState(false);
-  const anim = useRef(new Animated.Value(0)).current;
+  const [anim] = useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.timing(anim, { toValue: 1, duration: 100, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
   }, [anim]);

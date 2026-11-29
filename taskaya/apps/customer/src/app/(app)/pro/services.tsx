@@ -21,7 +21,6 @@ const priceOf = (r: MyService) => {
 
 export default function ProServices() {
   const s = useProStyles();
-  const { c } = useTheme();
   const { session } = useAuth();
   const uid = session?.user.id ?? '';
   const [rows, setRows] = useState<MyService[] | null>(null);

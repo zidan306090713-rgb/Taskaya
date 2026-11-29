@@ -7,7 +7,7 @@ import { Avatar, EditProfileSheet } from '@/components/EditProfileSheet';
 import { LanguageSheet } from '@/components/LanguageSheet';
 import { WEB_GLASS, WEB_PRESS } from '@/components/pro/glass';
 import { ProGlass } from '@/components/pro/ProGlass';
-import { HeaderRow, HeaderStat, HeaderTitle, ProScreen } from '@/components/pro/ProScreen';
+import { HeaderRow, HeaderStat, ProScreen } from '@/components/pro/ProScreen';
 import { money, NEW_STATUSES } from '@/components/pro/ProUI';
 import { useThemeReveal } from '@/components/ThemeReveal';
 import { AccentPickerRow } from '@/components/ui/AccentPicker';

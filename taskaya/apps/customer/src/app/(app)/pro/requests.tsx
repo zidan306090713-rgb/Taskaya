@@ -67,6 +67,7 @@ export default function ProRequests() {
     const hit = list.find((b) => b.id === openParam);
     if (hit) {
       const f = FILTERS.find((x) => x.statuses.includes(hit.status));
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- open the request from ?open= once the list is loaded
       if (f) setFilter(f.k); // ورا الشيت تبان القايمة اللي فيها الطلب
       setOpenId(openParam);
       router.setParams({ open: undefined });

@@ -84,6 +84,7 @@ export default function ProHome() {
   const groups = GROUPS.map((g) => ({ ...g, items: all.filter((b) => g.match(b.status)).sort(g.sort) })).filter((g) => g.items.length > 0);
   const fresh = all.filter((b) => NEW_STATUSES.includes(b.status));
   const today = all.filter((b) => (b.status === 'confirmed' || b.status === 'in_progress') && b.scheduled_at && sameDay(b.scheduled_at)).sort(bySched);
+  // eslint-disable-next-line react-hooks/purity -- 'now' must be fresh on every render
   const next = today.find((b) => b.status === 'in_progress') ?? today.find((b) => tm(b.scheduled_at) >= Date.now() - 3600_000);
   const sheetB = sheet ? (all.find((b) => b.id === sheet.id) ?? null) : null;
   const balance = (ledger ?? []).reduce((a, r) => a + r.amount, 0);

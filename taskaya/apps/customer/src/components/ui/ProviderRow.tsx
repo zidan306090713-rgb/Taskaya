@@ -5,15 +5,15 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { isRTL, tr } from '@/i18n';
+import { isOpen, prefetchProvider, ProviderCard as P } from '@/lib/api';
+import { useTheme } from '@/providers/ThemeProvider';
+import { fonts, Palette } from '@/theme';
 
 const WEB_GLASS =
   Platform.OS === 'web'
     ? ({ backdropFilter: 'blur(14px) saturate(160%)', WebkitBackdropFilter: 'blur(14px) saturate(160%)', transition: 'border-color .2s ease, box-shadow .2s ease' } as any)
     : null;
-import { isRTL, tr } from '@/i18n';
-import { isOpen, prefetchProvider, ProviderCard as P } from '@/lib/api';
-import { useTheme } from '@/providers/ThemeProvider';
-import { fonts, Palette } from '@/theme';
 
 /**
  * كارت مقدم الخدمة: كارت أبيض فيه صورة مدوّرة جواه (بتبان كاملة ومتناسقة)

@@ -97,6 +97,7 @@ function DrawLogo({ start, size, c }: { start: number; size: number; c: Palette 
 export function IntroSplash({ onDone }: { onDone: () => void }) {
   const { c } = useTheme();
   const { height: h } = useWindowDimensions();
+  // eslint-disable-next-line react-hooks/purity -- start time is captured once on mount
   const start = useRef(Date.now() - 900).current;
   const [ring] = useState(() => new Animated.Value(0));
   const [letters] = useState(() => LETTERS.map(() => new Animated.Value(0)));

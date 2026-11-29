@@ -200,7 +200,7 @@ function OrderSheet({ b, onClose, onChanged }: { b: Booking; onClose: () => void
   const when = whenOf(b);
 
 
-  const anim = useRef(new Animated.Value(0)).current;
+  const [anim] = useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.timing(anim, { toValue: 1, duration: 100, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
   }, [anim]);
@@ -368,6 +368,7 @@ export default function Orders() {
   useEffect(() => {
     if (!openParam || !list) return;
     if (list.some((b) => b.id === openParam)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- open the order from ?open= once the list is loaded
       setOpenId(openParam);
       router.setParams({ open: undefined });
       return;

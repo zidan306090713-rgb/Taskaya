@@ -3,7 +3,7 @@ import { BlurView } from 'expo-blur';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { PremiumInput } from '@/components/ui/PremiumInput';
 import { isRTL, tr } from '@/i18n';
@@ -54,7 +54,7 @@ export function EditProfileSheet({ me, onClose }: { me: MyProfile; onClose: () =
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   // دخول النافذة: spring (حركة + تكبير، من غير شفافية) والخلفية تظهر متغبّشة فورًا
-  const anim = useRef(new Animated.Value(0)).current;
+  const [anim] = useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.timing(anim, { toValue: 1, duration: 100, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
   }, [anim]);

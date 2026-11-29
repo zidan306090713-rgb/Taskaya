@@ -13,6 +13,7 @@ import { fonts } from '@/theme';
 function HideWhenBlurred({ navigation, children }: { navigation: any; children: ReactNode }) {
   const [focused, setFocused] = useState(true);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync with navigation focus
     setFocused(navigation.isFocused());
     const offFocus = navigation.addListener('focus', () => setFocused(true));
     const offBlur = navigation.addListener('blur', () => setFocused(false));

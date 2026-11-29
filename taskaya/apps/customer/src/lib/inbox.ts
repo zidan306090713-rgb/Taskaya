@@ -122,7 +122,7 @@ export function textOf(i: InboxItem): { title: string; body: string } {
 // نفس نصوص push بتاعة مقدم الخدمة (send-push → proText)
 function proTextOf(i: InboxItem): { title: string; body: string } {
   const svc = (lang === 'ar' ? i.svc_ar : i.svc_en) ?? '';
-  const dot = (...p: Array<string | null | false>) => p.filter(Boolean).join(' · ');
+  const dot = (...p: (string | null | false)[]) => p.filter(Boolean).join(' · ');
   if (i.status === 'pending') return { title: tr('طلب جديد', 'New request'), body: dot(svc, tr('اضغط للرد', 'Tap to respond')) };
   if (i.status === 'cancelled') return { title: tr('تم إلغاء الطلب', 'Request cancelled'), body: svc };
   if (i.quote === 'accepted') {

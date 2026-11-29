@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GlowBg } from '@/components/home/GlowBg';
@@ -59,7 +59,7 @@ export default function Intro() {
   const [rise] = useState(() => new Animated.Value(0));
   const [page, setPage] = useState(0);
   const [splash, setSplash] = useState(true);
-  const ref = useRef<ScrollView>(null);
+  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
   const done = useRef(false);
   const last = SLIDES.length - 1;
 

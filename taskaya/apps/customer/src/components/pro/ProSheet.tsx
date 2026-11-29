@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ComponentProps, ReactNode, useEffect, useRef } from 'react';
+import { ComponentProps, ReactNode, useEffect, useState } from 'react';
 import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { isRTL, tr } from '@/i18n';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -19,7 +19,7 @@ const WEB_PRESS = Platform.OS === 'web' ? ({ outlineStyle: 'none', cursor: 'poin
  */
 export function ProSheet({ icon, title, hint, onClose, children }: { icon: IconName; title: string; hint?: string; onClose: () => void; children: ReactNode }) {
   const { c } = useTheme();
-  const anim = useRef(new Animated.Value(0)).current;
+  const [anim] = useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.timing(anim, { toValue: 1, duration: 100, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
   }, [anim]);

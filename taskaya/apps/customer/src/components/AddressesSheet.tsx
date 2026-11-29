@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { ComponentProps, useEffect, useRef, useState } from 'react';
+import { ComponentProps, useEffect, useState } from 'react';
 import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { isRTL, lang, layoutRTL, tr } from '@/i18n';
 import { Address, Area, getAreas, getMyAddresses, invalidateAddresses, peekAreas } from '@/lib/api';
@@ -52,7 +52,7 @@ export function AddressesSheet({ onClose }: { onClose: () => void }) {
   const [list, setList] = useState<Address[] | null>(null);
   const [areas, setAreas] = useState<Area[]>(() => peekAreas() ?? []);
   const [bandH, setBandH] = useState(182);
-  const anim = useRef(new Animated.Value(0)).current;
+  const [anim] = useState(() => new Animated.Value(0));
 
   // ارتفاع ثابت للنافذة سواء في التحميل أو بعده
   const sheetH = Math.min(560, Math.round(winH * 0.78));
@@ -172,7 +172,7 @@ export function AddressesSheet({ onClose }: { onClose: () => void }) {
 // سكيلتون بنفس شكل كارت العنوان لحد ما القايمة توصل
 function AddrSkeleton({ ghostBg, ghostBorder }: { ghostBg: string; ghostBorder: string }) {
   const { c } = useTheme();
-  const pulse = useRef(new Animated.Value(0)).current;
+  const [pulse] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const native = Platform.OS !== 'web';
     const loop = Animated.loop(

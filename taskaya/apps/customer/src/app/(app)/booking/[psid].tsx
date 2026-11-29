@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutChangeEvent, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { LayoutChangeEvent, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View , Animated as A2 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GlowBg } from '@/components/home/GlowBg';
 import { Chips } from '@/components/ui/Chips';
@@ -11,7 +11,6 @@ import { PremiumInput } from '@/components/ui/PremiumInput';
 import { PageSkeleton } from '@/components/ui/Skeleton';
 import { StickyBar } from '@/components/ui/StickyBar';
 import { BookingSuccess } from '@/components/BookingSuccess';
-import { Animated as A2 } from 'react-native';
 import { isRTL, lang, tr } from '@/i18n';
 import {
   Address, Area, forgetProvider, getAreas, getMyAddresses, getProviderService, invalidateAddresses, invalidateBookings,
@@ -85,6 +84,12 @@ function StepBar({ on, done }: { on: boolean; done: boolean }) {
 }
 
 /** Booking page: glass header (summary + steps) + days + times + address + details + "confirm" bar */
+// مسافة 24 بين الأقسام (العنوان نفسه بقى جوه الكروت — النص هنا للقراءة بس)
+const SEC_GAP = { height: 24 };
+function Sec(_: { children: string }) {
+  return <View style={SEC_GAP} />;
+}
+
 export default function Booking() {
   const { c } = useTheme();
   const styles = useMemo(() => makeStyles(c), [c]);
@@ -222,7 +227,6 @@ export default function Booking() {
     setSent(true);
   };
 
-  const Sec = (_: { children: string }) => <View style={styles.secRow} />;
 
   return (
     <View style={{ flex: 1 }}>
@@ -398,7 +402,6 @@ const makeStyles = (c: Palette) => {
     hover: { borderColor: c.accent },
     onText: { color: c.accentText, fontFamily: fonts.bold },
 
-    secRow: { height: 24 },
     secBar: { width: 5, height: 20, borderRadius: 3 },
     sec: { fontFamily: fonts.bold, fontSize: 16, color: c.text },
 

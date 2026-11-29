@@ -23,6 +23,7 @@ const SIDE_GAP = 16;
 function HideInactiveTab({ navigation, routeName, children }: { navigation: any; routeName: string; children: ReactNode }) {
   const [focused, setFocused] = useState(true);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync with navigation focus
     setFocused(navigation.isFocused());
     const offFocus = navigation.addListener('focus', () => {
       const p = takePendingNav() as { tab: string; params?: object } | null;

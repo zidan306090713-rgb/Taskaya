@@ -3,7 +3,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Link, useRouter } from 'expo-router';
 import { ComponentProps, ReactNode, useState } from 'react';
 import { ActivityIndicator, Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { RoleChooser, type Role } from '@/components/RoleChooser';
 import { AuthCard } from '@/components/ui/AuthCard';
 import { AuthHero } from '@/components/ui/AuthHero';
 import { GlowBg } from '@/components/home/GlowBg';
@@ -46,8 +45,6 @@ export default function Register() {
   const [error, setError] = useState('');
   const [nameError, setNameError] = useState('');
   const [active, setActive] = useState<Field | null>(null);
-  const [role, setRole] = useState<Role | null>(null);
-  const [choosing, setChoosing] = useState(true);
 
   const hide = useFocusHide();
   const cardAnim = useEntrance(60);
@@ -66,7 +63,7 @@ export default function Register() {
 
     setLoading(true);
     setError('');
-    const { error } = await signUpWithPhone({ phone: e164, password, fullName: fullName.trim().replace(/\s+/g, ' '), role: role ?? 'customer' });
+    const { error } = await signUpWithPhone({ phone: e164, password, fullName: fullName.trim().replace(/\s+/g, ' ') });
     setLoading(false);
     if (error) return setError(`${t('sendFailed')} (${error.message})`);
     router.push({ pathname: '/verify', params: { phone: e164 } });
@@ -105,20 +102,6 @@ export default function Register() {
             <AuthCard style={styles.card}>
               <Text style={[styles.welcome, { color: c.text }]}>{t('register')}</Text>
               <Text style={[styles.welcomeSub, { color: c.textSecondary }]}>{tr('أنشئ حسابك في دقيقة واحدة', 'Create your account in a minute')}</Text>
-
-              {/* نوع الحساب (مكانه محجوز دايمًا عشان الصفحة متتحركش) */}
-              <Pressable
-                onPress={() => setChoosing(true)}
-                disabled={!role}
-                style={[styles.roleChip, { backgroundColor: c.accentSoft, opacity: role ? 1 : 0 }]}
-                accessibilityRole="button"
-              >
-                <Ionicons name={role === 'provider' ? 'construct' : 'home'} size={15} color={c.accentText} />
-                <Text style={[styles.roleText, { color: c.accentText }]}>
-                  {role === 'provider' ? tr('حساب مقدم خدمة', 'Provider account') : tr('حساب عميل', 'Customer account')}
-                </Text>
-                <Text style={[styles.roleChange, { color: c.textSecondary }]}>{tr('· تغيير', '· Change')}</Text>
-              </Pressable>
 
               {order.map((key) => {
                 const { next, ...cfg } = fields[key];
@@ -190,14 +173,6 @@ export default function Register() {
           onClose={() => setActive(null)}
         />
       ) : null}
-      <RoleChooser
-        visible={choosing}
-        onPick={(r) => {
-          setRole(r);
-          setChoosing(false);
-        }}
-        onLogin={() => router.replace('/login')}
-      />
     </View>
   );
 }
@@ -208,9 +183,6 @@ const styles = StyleSheet.create({
   card: { marginTop: -60, padding: 22 },
   welcome: { fontFamily: fonts.bold, fontSize: 23 },
   welcomeSub: { fontFamily: fonts.regular, fontSize: 14, marginTop: 4, marginBottom: 14 },
-  roleChip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, marginBottom: 16 },
-  roleText: { fontFamily: fonts.bold, fontSize: 13 },
-  roleChange: { fontFamily: fonts.regular, fontSize: 12.5 },
   errorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, marginBottom: 14, borderRadius: 14, borderWidth: 1 },
   errorText: { flex: 1, fontFamily: fonts.regular, fontSize: 13 },
   ctaShadow: { marginTop: 6, borderRadius: 16, shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } },

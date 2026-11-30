@@ -24,7 +24,7 @@ import { useTheme } from '@/providers/ThemeProvider';
 import { fonts, Palette } from '@/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
-const CURRENT = ['pending', 'accepted', 'quotation_submitted', 'awaiting_customer_approval', 'confirmed', 'in_progress'];
+const CURRENT = ['pending', 'accepted', 'quotation_submitted', 'awaiting_customer_approval', 'confirmed', 'picked_up', 'in_progress', 'ready', 'out_for_delivery'];
 
 const WEB_GLASS =
   Platform.OS === 'web'

@@ -4,13 +4,13 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
-import { Animated, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Animated, Linking, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ListSkeleton, PageSkeleton } from '@/components/ui/Skeleton';
 import { StickyBar } from '@/components/ui/StickyBar';
 import { useEntrance, useFocusHide } from '@/hooks/use-screen-entrance';
 import { isRTL, lang, tr } from '@/i18n';
-import { getProvider, isOpen, peekProvider, ProviderSvc, seedProviderService } from '@/lib/api';
+import { getProvider, isOpen, peekProvider, ProviderSvc, seedProviderService, unitText } from '@/lib/api';
 import { useAuth } from '@/providers/AuthProvider';
 import { useTheme } from '@/providers/ThemeProvider';
 import { fonts, Palette } from '@/theme';
@@ -55,6 +55,23 @@ function Glass({ style, radius = 18, children }: { style?: StyleProp<ViewStyle>;
         <LinearGradient colors={sheen} style={{ height: '55%' }} />
       </View>
       {children}
+    </View>
+  );
+}
+
+/** سطر في كارت بيانات المغسلة: أيقونة + عنوان صغير + المحتوى */
+function InfoRow({ icon, label, last, children }: { icon: keyof typeof Ionicons.glyphMap; label: string; last?: boolean; children: ReactNode }) {
+  const { c } = useTheme();
+  const styles = useMemo(() => makeStyles(c), [c]);
+  return (
+    <View style={[styles.infoRow, !last && styles.infoSep]}>
+      <View style={styles.infoIcon}>
+        <Ionicons name={icon} size={17} color={c.accentText} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.infoLbl}>{label}</Text>
+        {children}
+      </View>
     </View>
   );
 }
@@ -123,6 +140,8 @@ export default function ProviderScreen() {
   const chosen = services?.find((x) => x.id === sel) ?? null;
   const open = isOpen(p);
   const BG = c.isDark ? '#060D20' : '#F4F6FA';
+  const mapUrl = p.latitude != null && p.longitude != null ? `https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}` : null;
+  const hasInfo = p.price_from != null || !!p.hours || !!p.business_address || !!mapUrl || !!p.how_it_works;
 
   const book = () => {
     if (!chosen || !open) return;
@@ -207,6 +226,42 @@ export default function ProviderScreen() {
             ) : null}
           </Glass>
 
+          {/* ===== بيانات المغسلة: المكان + المواعيد + السعر + إزاي بنشتغل ===== */}
+          {hasInfo ? (
+            <Glass radius={24} style={styles.info}>
+              {p.price_from != null ? (
+                <InfoRow icon="pricetag-outline" label={tr('السعر', 'Price')}>
+                  <Text style={styles.infoVal}>
+                    {tr('يبدأ من ', 'From ')}
+                    <Text style={styles.infoStrong}>{p.price_from} {tr('ج.م', 'EGP')}</Text> {unitText(p.price_unit)}
+                  </Text>
+                  <Text style={styles.infoHint}>{tr('السعر النهائي بيتحدد بعد المعاينة والقياس', 'Final price is set after measuring')}</Text>
+                </InfoRow>
+              ) : null}
+              {p.hours ? (
+                <InfoRow icon="time-outline" label={tr('مواعيد العمل', 'Working hours')}>
+                  <Text style={styles.infoVal}>{p.hours}</Text>
+                </InfoRow>
+              ) : null}
+              {p.business_address || mapUrl ? (
+                <InfoRow icon="location-outline" label={tr('المكان', 'Location')}>
+                  {p.business_address ? <Text style={styles.infoVal}>{p.business_address}</Text> : null}
+                  {mapUrl ? (
+                    <Pressable onPress={() => void Linking.openURL(mapUrl)} style={[styles.mapBtn, NO_OUTLINE]} accessibilityRole="link">
+                      <Ionicons name="map-outline" size={14} color={c.accentText} />
+                      <Text style={styles.mapText}>{tr('افتح على الخريطة', 'Open in maps')}</Text>
+                    </Pressable>
+                  ) : null}
+                </InfoRow>
+              ) : null}
+              {p.how_it_works ? (
+                <InfoRow icon="sparkles-outline" label={tr('إزاي بنشتغل', 'How it works')} last>
+                  <Text style={styles.infoVal}>{p.how_it_works}</Text>
+                </InfoRow>
+              ) : null}
+            </Glass>
+          ) : null}
+
           <View style={{ height: 16 }} />
           {services ? (
             services.map((s) => {
@@ -250,9 +305,9 @@ export default function ProviderScreen() {
       {floatBtn('end', 'heart-outline', tr('المفضلة', 'Favorite'))}
 
       <StickyBar
-        label={!open ? tr('مقدم الخدمة مش متاح حاليًا', 'This provider is unavailable now') : chosen ? svcName(chosen) : tr('اختار خدمة', 'Pick a service')}
+        label={!open ? tr('المغسلة مش متاحة حاليًا', 'This laundry is unavailable now') : chosen ? svcName(chosen) : tr('اختار خدمة', 'Pick a service')}
         value={open && chosen ? priceOf(chosen) : null}
-        title={open ? tr('احجز الآن', 'Book now') : tr('مش متاح حاليًا', 'Unavailable')}
+        title={open ? tr('اطلب دلوقتي', 'Order now') : tr('مش متاحة حاليًا', 'Unavailable')}
         onPress={book}
         disabled={!chosen || !open}
       />
@@ -335,4 +390,14 @@ const makeStyles = (c: Palette) =>
     price: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: c.accentSoft },
     priceOn: { borderWidth: 1, borderColor: c.accentBorder },
     priceText: { fontFamily: fonts.bold, fontSize: 14, color: c.accentText },
+    info: { marginTop: 14, paddingHorizontal: 14, paddingVertical: 4 },
+    infoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12 },
+    infoSep: { borderBottomWidth: 1, borderBottomColor: c.isDark ? 'rgba(255,255,255,0.08)' : c.accentBorder },
+    infoIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft },
+    infoLbl: { fontFamily: fonts.semibold, fontSize: 12, color: c.textSecondary, marginBottom: 2 },
+    infoVal: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 22, color: c.text },
+    infoStrong: { fontFamily: fonts.bold, color: c.accentText },
+    infoHint: { fontFamily: fonts.regular, fontSize: 11.5, color: c.textSecondary, marginTop: 2 },
+    mapBtn: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5, marginTop: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: c.accentSoft },
+    mapText: { fontFamily: fonts.semibold, fontSize: 12.5, color: c.accentText },
   });

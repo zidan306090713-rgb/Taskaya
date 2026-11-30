@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ComponentProps, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { GlowBg } from '@/components/home/GlowBg';
@@ -21,13 +21,16 @@ const SHEET_FROST = Platform.OS === 'web' ? ({ backdropFilter: 'blur(16px) satur
 const SHEET_DIM = Platform.OS === 'web' ? ({ backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)' } as any) : null;
 
 const STATUS: Record<string, { ar: string; en: string; color: string; icon: IconName }> = {
-  pending: { ar: 'قيد الانتظار', en: 'Pending', color: '#D97706', icon: 'time-outline' },
-  accepted: { ar: 'تم القبول', en: 'Accepted', color: '#2563EB', icon: 'checkmark-circle-outline' },
-  quotation_submitted: { ar: 'بانتظار عرض السعر', en: 'Preparing quote', color: '#7C3AED', icon: 'document-text-outline' },
-  awaiting_customer_approval: { ar: 'مستني موافقتك', en: 'Awaiting you', color: '#7C3AED', icon: 'hourglass-outline' },
+  pending: { ar: 'بانتظار عرض السعر', en: 'Awaiting quote', color: '#D97706', icon: 'time-outline' },
+  accepted: { ar: 'بانتظار عرض السعر', en: 'Awaiting quote', color: '#D97706', icon: 'time-outline' },
+  quotation_submitted: { ar: 'بانتظار عرض السعر', en: 'Awaiting quote', color: '#D97706', icon: 'time-outline' },
+  awaiting_customer_approval: { ar: 'عرض سعر وصلك', en: 'Quote received', color: '#7C3AED', icon: 'pricetag-outline' },
   confirmed: { ar: 'مؤكد', en: 'Confirmed', color: '#2563EB', icon: 'shield-checkmark-outline' },
-  in_progress: { ar: 'جاري التنفيذ', en: 'In progress', color: '#0EA5E9', icon: 'construct-outline' },
-  completed: { ar: 'مكتمل', en: 'Completed', color: '#16A34A', icon: 'checkmark-done-outline' },
+  picked_up: { ar: 'تم الاستلام', en: 'Picked up', color: '#0891B2', icon: 'cube-outline' },
+  in_progress: { ar: 'جاري التنظيف', en: 'Cleaning', color: '#0EA5E9', icon: 'water-outline' },
+  ready: { ar: 'جاهز للتسليم', en: 'Ready', color: '#7C3AED', icon: 'checkmark-circle-outline' },
+  out_for_delivery: { ar: 'في الطريق إليك', en: 'On the way', color: '#2563EB', icon: 'car-outline' },
+  completed: { ar: 'تم التسليم', en: 'Delivered', color: '#16A34A', icon: 'checkmark-done-outline' },
   cancelled: { ar: 'ملغي', en: 'Cancelled', color: '#64748B', icon: 'close-circle-outline' },
   rejected: { ar: 'مرفوض', en: 'Rejected', color: '#DC2626', icon: 'ban-outline' },
 };
@@ -37,14 +40,24 @@ const PRICING: Record<string, { ar: string; en: string }> = {
   custom_quote: { ar: 'بعرض سعر', en: 'By quote' },
 };
 const AWAITING = 'awaiting_customer_approval';
-const CURRENT = ['pending', 'accepted', 'quotation_submitted', AWAITING, 'confirmed', 'in_progress'];
-// خطوات شريط التقدّم: اتطلب ← مؤكد ← جاري ← تم
-const STEP: Record<string, number> = { pending: 0, accepted: 0, quotation_submitted: 0, confirmed: 1, in_progress: 2 };
+const CURRENT = ['pending', 'accepted', 'quotation_submitted', AWAITING, 'confirmed', 'picked_up', 'in_progress', 'ready', 'out_for_delivery'];
+// خطوات شريط التقدّم: اتطلب ← مؤكد ← استلام ← تنظيف ← في الطريق ← اتسلّم
+const STEP: Record<string, number> = {
+  pending: 0, accepted: 0, quotation_submitted: 0, confirmed: 1, picked_up: 2, in_progress: 3, ready: 3, out_for_delivery: 4,
+};
 const STEPS = [
   { ar: 'اتطلب', en: 'Requested' },
   { ar: 'مؤكد', en: 'Confirmed' },
-  { ar: 'جاري', en: 'Ongoing' },
+  { ar: 'استلام', en: 'Pickup' },
+  { ar: 'تنظيف', en: 'Cleaning' },
+  { ar: 'توصيل', en: 'Delivery' },
   { ar: 'تم', en: 'Done' },
+];
+// أسباب جاهزة لرفض عرض السعر (العميل يقدر يكتب غيرها)
+const REJECT_REASONS = [
+  { ar: 'السعر عالي', en: 'Price is too high' },
+  { ar: 'لقيت عرض أحسن', en: 'Found a better offer' },
+  { ar: 'غيّرت رأيي', en: 'Changed my mind' },
 ];
 
 const locale = () => (lang === 'ar' ? 'ar-EG' : 'en-US');
@@ -56,7 +69,7 @@ const whenOf = (b: Booking) =>
     ? new Date(b.scheduled_at).toLocaleString(locale(), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
     : null;
 const titleOf = (b: Booking) => (b.services ? (lang === 'ar' ? b.services.name_ar : b.services.name_en) : '-');
-const providerOf = (b: Booking) => b.provider_profiles?.business_name ?? tr('بانتظار ترشيح مقدم خدمة', 'Awaiting provider match');
+const providerOf = (b: Booking) => b.provider_profiles?.business_name ?? tr('مغسلة', 'Laundry');
 
 const WEB_GLASS =
   Platform.OS === 'web'
@@ -195,7 +208,9 @@ function OrderSheet({ b, onClose, onChanged }: { b: Booking; onClose: () => void
   const [busy, setBusy] = useState<'yes' | 'no' | null>(null);
   const [err, setErr] = useState('');
   const awaiting = b.status === AWAITING;
-  const keeps = b.quote_prev_status === 'confirmed' || b.quote_prev_status === 'in_progress';
+  const [reason, setReason] = useState('');
+  // لو العرض جه بعد ما الطلب اتأكد (مثلًا بعد القياس عند الاستلام): الرفض بيرجّع السعر القديم
+  const keeps = ['confirmed', 'picked_up', 'in_progress'].includes(b.quote_prev_status ?? '');
   const price = b.final_price ?? b.quoted_price;
   const when = whenOf(b);
 
@@ -210,8 +225,12 @@ function OrderSheet({ b, onClose, onChanged }: { b: Booking; onClose: () => void
     : Platform.OS === 'android' ? 'rgba(255,255,255,0.97)' : 'rgba(255,255,255,0.78)';
   const answer = async (accept: boolean) => {
     setErr('');
+    if (!accept && !reason.trim()) {
+      setErr(tr('اختار أو اكتب سبب الرفض', 'Pick or write a reason'));
+      return;
+    }
     setBusy(accept ? 'yes' : 'no');
-    const { error } = await answerQuote(b.id, accept);
+    const { error } = await answerQuote(b.id, accept, reason);
     setBusy(null);
     if (error) {
       setErr(tr('حصلت مشكلة، حاول تاني', 'Something went wrong, please try again'));
@@ -254,7 +273,7 @@ function OrderSheet({ b, onClose, onChanged }: { b: Booking; onClose: () => void
               {STEP[b.status] !== undefined ? <Tracker step={STEP[b.status]} /> : null}
 
               <View style={styles.details}>
-                <Row icon="business-outline" label={tr('مقدم الخدمة', 'Provider')}>{providerOf(b)}</Row>
+                <Row icon="business-outline" label={tr('المغسلة', 'Laundry')}>{providerOf(b)}</Row>
                 {when ? <Row icon="calendar-outline" label={tr('الميعاد', 'Date')}>{when}</Row> : null}
                 <Row icon="pricetag-outline" label={tr('نوع السعر', 'Pricing')}>
                   {b.pricing_model && PRICING[b.pricing_model] ? L(PRICING[b.pricing_model]) : '-'}
@@ -270,6 +289,15 @@ function OrderSheet({ b, onClose, onChanged }: { b: Booking; onClose: () => void
                 <View style={styles.reason}>
                   <Ionicons name="information-circle-outline" size={18} color={c.dangerText} />
                   <Text style={styles.reasonText}>{b.cancel_reason}</Text>
+                </View>
+              ) : null}
+
+              {b.quote_reject_reason && !awaiting && STEP[b.status] === 0 ? (
+                <View style={[styles.reason, styles.reasonInfo]}>
+                  <Ionicons name="chatbubble-ellipses-outline" size={18} color={c.textSecondary} />
+                  <Text style={[styles.reasonText, { color: c.textSecondary }]}>
+                    {tr(`رفضت العرض: «${b.quote_reject_reason}». مستنيين عرض جديد من المغسلة.`, `You declined: “${b.quote_reject_reason}”. Waiting for a new quote.`)}
+                  </Text>
                 </View>
               ) : null}
 
@@ -296,13 +324,33 @@ function OrderSheet({ b, onClose, onChanged }: { b: Booking; onClose: () => void
 
                   {confirmNo ? (
                     <>
+                      <Text style={styles.reasonLbl}>{tr('ليه رافض العرض؟', 'Why are you declining?')}</Text>
+                      <View style={styles.reasonChips}>
+                        {REJECT_REASONS.map((r) => {
+                          const on = reason === L(r);
+                          return (
+                            <Pressable key={r.en} onPress={() => setReason(on ? '' : L(r))} style={[styles.rChip, on && styles.rChipOn]} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+                              <Text style={[styles.rChipText, on && styles.rChipTextOn]}>{L(r)}</Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                      <TextInput
+                        value={reason}
+                        onChangeText={setReason}
+                        placeholder={tr('أو اكتب السبب…', 'Or write the reason…')}
+                        placeholderTextColor={c.iconMuted}
+                        maxLength={200}
+                        multiline
+                        style={[styles.reasonInput, { textAlign: isRTL ? 'right' : 'left' }]}
+                      />
                       <Text style={styles.quoteWarn}>
                         {keeps
-                          ? tr('لو رفضت، الحجز هيكمّل بالسعر القديم.', 'If you decline, the booking continues at the old price.')
-                          : tr('لو رفضت، الحجز هيتلغي.', 'If you decline, the booking will be cancelled.')}
+                          ? tr('لو رفضت، الطلب هيكمّل بالسعر القديم.', 'If you decline, the order continues at the old price.')
+                          : tr('المغسلة هتشوف السبب وممكن تبعتلك عرض تاني.', 'The laundry will see your reason and may send a new quote.')}
                       </Text>
                       <View style={styles.quoteBtns}>
-                        <Pressable style={[styles.qBtn, styles.qGhost]} onPress={() => setConfirmNo(false)} disabled={!!busy}>
+                        <Pressable style={[styles.qBtn, styles.qGhost]} onPress={() => { setConfirmNo(false); setErr(''); }} disabled={!!busy}>
                           <Text style={styles.qGhostText}>{tr('رجوع', 'Back')}</Text>
                         </Pressable>
                         <Pressable style={[styles.qBtn, { backgroundColor: c.dangerText }]} onPress={() => answer(false)} disabled={!!busy}>
@@ -567,6 +615,27 @@ const makeStyles = (c: Palette) =>
     newPrice: { fontFamily: fonts.bold, fontSize: 22, color: c.ink },
     quoteNote: { fontFamily: fonts.regular, fontSize: 13.5, color: c.textSecondary },
     quoteWarn: { fontFamily: fonts.semibold, fontSize: 13, color: c.dangerText },
+    reasonInfo: { backgroundColor: c.accentSoft, borderColor: c.accentBorder },
+    reasonLbl: { fontFamily: fonts.bold, fontSize: 13.5, color: c.text },
+    reasonChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    rChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: c.accentBorder, backgroundColor: c.isDark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.7)' },
+    rChipOn: { backgroundColor: c.accent, borderColor: c.accent },
+    rChipText: { fontFamily: fonts.semibold, fontSize: 12.5, color: c.text },
+    rChipTextOn: { color: '#FFFFFF' },
+    reasonInput: {
+      minHeight: 64,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: c.accentBorder,
+      backgroundColor: c.fieldBg,
+      fontFamily: fonts.regular,
+      fontSize: 14,
+      color: c.text,
+      textAlignVertical: 'top',
+      ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
+    },
     quoteBtns: { flexDirection: 'row', gap: 10 },
     qWrap: { flex: 1 },
     qBtn: { flex: 1, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },

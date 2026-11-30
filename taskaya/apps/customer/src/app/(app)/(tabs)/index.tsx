@@ -14,11 +14,12 @@ import { ProviderRow } from '@/components/ui/ProviderRow';
 import { SearchField } from '@/components/ui/SearchField';
 import { ListSkeleton } from '@/components/ui/Skeleton';
 import { lang, t, tr } from '@/i18n';
-import { Category, getCategories, getCategoryPage, openFirst, ProviderCard } from '@/lib/api';
+import { Category, getCategories, getCategoryPage, getLaundries, openFirst, peekLaundries, ProviderCard } from '@/lib/api';
+import { normalizeAr } from '@/lib/arabic';
+import { getMyCoords } from '@/lib/location';
 import { checkCatalog, useCatalogVersion, wireCatalogChecks } from '@/lib/catalogVersion';
 import { useMyProfile } from '@/lib/profile';
 import { usePushSetup } from '@/lib/push';
-import { useDirectory, useProviderSearch } from '@/lib/useProviderSearch';
 import { useAuth } from '@/providers/AuthProvider';
 import { useTheme } from '@/providers/ThemeProvider';
 import { fonts, Palette } from '@/theme';
@@ -70,8 +71,9 @@ export default function Home() {
   const [catId, setCatId] = useState<string | null>(null);
   const [byCat, setByCat] = useState<Record<string, ProviderCard[]>>({});
   const [listW, setListW] = useState(0);
-  const { dir, featured } = useDirectory();
-  const results = useProviderSearch(q, dir);
+  // المغاسل: القريبة منك (حسب عنوانك) بالتقييم، وبعدها الباقي بالتقييم — جاية مترتبة من السيرفر
+  const [laundries, setLaundries] = useState<ProviderCard[] | null>(() => peekLaundries());
+  const [loadErr, setLoadErr] = useState(false);
   const headAnim = useEntrance(0);
   const bodyAnim = useEntrance(80);
 
@@ -80,7 +82,44 @@ export default function Home() {
     getCategories().then(setCats);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset cache when catalog/session changes
     setByCat({});
+    let alive = true;
+    // 1) القايمة على طول (بإحداثيات عنوانك لو موجودة) 2) أول ما موقعك يوصل: نعيد الترتيب ونحسب المسافة منه
+    getLaundries()
+      .then((l) => {
+        if (!alive) return;
+        setLaundries((cur) => (cur && cur.some((x) => x.distance_km != null) && !l.some((x) => x.distance_km != null) ? cur : l));
+        setLoadErr(false);
+      })
+      .catch(() => {
+        if (alive) setLoadErr(true);
+      });
+    void loadWithLocation(false).then((ok) => alive && setNoLoc(!ok));
+    return () => {
+      alive = false;
+    };
   }, [session, ver]);
+
+  // بيجيب موقع العميل ويعيد تحميل المغاسل بالمسافات. ask = العميل ضغط "شغّل الموقع"
+  async function loadWithLocation(ask: boolean): Promise<boolean> {
+    const at = await getMyCoords(ask);
+    if (!at) return false;
+    try {
+      const l = await getLaundries({ lat: at.lat, lng: at.lng });
+      setLaundries(l);
+      setLoadErr(false);
+    } catch {
+      /* نسيب القايمة اللي ظاهرة */
+    }
+    return true;
+  }
+  const [noLoc, setNoLoc] = useState(false);
+  const askLocation = async () => setNoLoc(!(await loadWithLocation(true)));
+
+  const results = useMemo(() => {
+    const n = normalizeAr(q.trim());
+    if (!n || !laundries) return null;
+    return laundries.filter((p) => normalizeAr(p.business_name).includes(n) || normalizeAr(p.description).includes(n));
+  }, [q, laundries]);
 
   useFocusEffect(
     useCallback(() => {
@@ -98,12 +137,9 @@ export default function Home() {
   };
 
   const searching = q.trim().length > 0;
-  const top = useMemo(() => [...featured].sort((a, b) => b.rating_avg - a.rating_avg), [featured]);
-  const raw: ProviderCard[] | null = searching ? results : catId ? byCat[catId] ?? null : dir ? top : null;
-  // المتاحين الأول، واللي مش متاحين في الآخر
+  const raw: ProviderCard[] | null = searching ? results : catId ? byCat[catId] ?? null : loadErr && !laundries ? [] : laundries;
+  // المتاحين الأول، واللي مش متاحين في الآخر (الترتيب جوه كل مجموعة زي ما جه من السيرفر)
   const list = useMemo(() => (raw ? openFirst(raw) : null), [raw]);
-  const current = cats.find((x) => x.id === catId);
-  const title = searching ? tr('نتائج البحث', 'Search results') : current ? catName(current) : tr('الأعلى تقييمًا', 'Top rated');
   const hello = hour >= 5 && hour < 16 ? tr('صباح الخير', 'Good morning') : tr('مساء الخير', 'Good evening');
   const first = me?.first_name || '';
   const initial = (first || '؟').charAt(0).toUpperCase();
@@ -139,7 +175,7 @@ export default function Home() {
 
         {/* ===== البحث العايم ===== */}
         <View style={styles.search}>
-          <SearchField onDark value={q} onChangeText={setQ} placeholder={tr('بتدور على إيه؟', 'What are you looking for?')} />
+          <SearchField onDark value={q} onChangeText={setQ} placeholder={tr('دوّر على مغسلة', 'Search for a laundry')} />
         </View>
           </View>
         </Animated.View>
@@ -149,13 +185,25 @@ export default function Home() {
         {/* ===== القايمة: هي بس اللي بتتسحب ===== */}
         <View style={styles.listArea} onLayout={(e) => setListW(e.nativeEvent.layout.width)}>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.listContent, { paddingTop: headH + 12, paddingBottom: Math.max(insets.bottom, 12) + 100 }]} showsVerticalScrollIndicator={false}>
+            {noLoc && !searching && list && list.length > 0 ? (
+              <Pressable onPress={() => void askLocation()} style={styles.locPill} accessibilityRole="button">
+                <Ionicons name="navigate-circle-outline" size={18} color={c.accentText} />
+                <Text style={styles.locText}>{tr('شغّل الموقع عشان تشوف بُعد كل مغسلة عنك', 'Turn on location to see how far each laundry is')}</Text>
+              </Pressable>
+            ) : null}
             {list === null ? <ListSkeleton rows={3} height={rowH} /> : null}
             {list !== null && list.length === 0 ? (
               <View style={styles.emptyWrap}>
                 <View style={styles.emptyIcon}>
                   <Ionicons name={searching ? 'search-outline' : 'storefront-outline'} size={28} color={c.accentText} />
                 </View>
-                <Text style={styles.empty}>{searching ? tr('لا يوجد نتائج', 'No results') : tr('لسه مفيش مقدمي خدمة هنا', 'No providers here yet')}</Text>
+                <Text style={styles.empty}>
+                  {searching
+                    ? tr('مفيش مغسلة بالاسم ده', 'No laundry with that name')
+                    : loadErr
+                      ? tr('مقدرناش نجيب المغاسل، اتأكد من النت وحاول تاني', "Couldn't load laundries, check your connection")
+                      : tr('لسه مفيش مغاسل هنا', 'No laundries here yet')}
+                </Text>
               </View>
             ) : null}
             {(list ?? []).map((p) => (
@@ -222,6 +270,18 @@ const makeStyles = (c: Palette) =>
     listArea: { flex: 1, marginHorizontal: -16 },
     listContent: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 18, gap: 12 },
     emptyWrap: { alignItems: 'center', marginTop: 30, gap: 12 },
+    locPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: c.accentBorder,
+      backgroundColor: c.accentSoft,
+    },
+    locText: { flex: 1, fontFamily: fonts.semibold, fontSize: 13, color: c.accentText },
     emptyIcon: {
       width: 64,
       height: 64,

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { bootstrap } from '@/lib/bootstrap';
 import { supabase } from '@/lib/supabase';
 
@@ -16,7 +17,50 @@ export type ProviderCard = {
   logo_url: string | null;
   cover_url: string | null;
   description: string | null;
+  // جاية من app_laundries بس
+  price_unit?: PriceUnit | null;
+  distance_km?: number | null;
+  is_near?: boolean;
+  provider_service_id?: string | null;
 };
+export type PriceUnit = 'piece' | 'sqm';
+
+// "/ القطعة" أو "/ م²"
+export function unitText(u: PriceUnit | null | undefined): string {
+  if (u === 'sqm') return tr('/ م²', '/ m²');
+  if (u === 'piece') return tr('/ القطعة', '/ piece');
+  return '';
+}
+
+// ---------- المغاسل (الرئيسية): القريبة منك الأول بالتقييم، وبعدها الباقي بالتقييم ----------
+type LaundryRow = Omit<ProviderCard, 'min_price' | 'is_available'> & {
+  available: boolean;
+  price_from: number | null;
+  hours: string | null;
+  pricing_model: string | null;
+};
+
+const laundriesStore = new Map<string, Entry<ProviderCard[]>>();
+
+export function getLaundries(opts: { lat?: number | null; lng?: number | null; force?: boolean } = {}): Promise<ProviderCard[]> {
+  const key = opts.lat != null && opts.lng != null ? `${opts.lat.toFixed(3)},${opts.lng.toFixed(3)}` : 'me';
+  if (opts.force) laundriesStore.delete(key);
+  return cached(laundriesStore, key, 2 * 60_000, async () => {
+    const { data, error } = await supabase.rpc('app_laundries', { p_lat: opts.lat ?? null, p_lng: opts.lng ?? null });
+    if (error) throw error;
+    return ((data ?? []) as LaundryRow[]).map((r) => ({
+      ...r,
+      is_available: r.available,
+      min_price: r.pricing_model === 'custom_quote' && r.price_from == null ? null : r.price_from,
+      distance_km: r.distance_km == null ? null : Number(r.distance_km),
+      rating_avg: Number(r.rating_avg ?? 0),
+    }));
+  });
+}
+
+export function peekLaundries(): ProviderCard[] | null {
+  return laundriesStore.get('me')?.data ?? null;
+}
 
 // ---------- متاح ولا لأ ----------
 // متاح = is_available وأجازته (away_until) فاضية أو عدّت — بيتحسب هنا عشان الكاش مايبقاش قديم لما الأجازة تخلص
@@ -150,7 +194,15 @@ export type ProviderProfile = {
   rating_avg: number;
   rating_count: number;
   business_address?: string | null;
+  // بيانات المغسلة (033)
+  hours?: string | null;
+  how_it_works?: string | null;
+  price_unit?: PriceUnit | null;
+  price_from?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
 };
+const LAUNDRY_COLS = 'business_address, hours, how_it_works, price_unit, price_from, latitude, longitude';
 export type ProviderSvc = {
   id: string;
   pricing_model: PricingModel;
@@ -167,7 +219,11 @@ const providerSeed = new Map<string, ProviderProfile>();
 export function getProvider(id: string): Promise<ProviderData> {
   return cached(providerStore, id, PROVIDER_TTL, async () => {
     // طلب واحد: بيانات مقدم الخدمة + خدماته + (تجهيز الحجز) المناطق وعناويني
-    const { data, error } = await supabase.rpc('app_provider', { p_id: id });
+    // app_provider مابيرجعش بيانات المغسلة الجديدة، فبنجيبها في نفس الوقت من provider_profiles
+    const [{ data, error }, { data: extra }] = await Promise.all([
+      supabase.rpc('app_provider', { p_id: id }),
+      supabase.from('provider_profiles').select(LAUNDRY_COLS).eq('id', id).maybeSingle(),
+    ]);
     if (!error && data) {
       const d = data as {
         me: string | null;
@@ -178,13 +234,13 @@ export function getProvider(id: string): Promise<ProviderData> {
       };
       areasStore.set('all', { at: Date.now(), data: d.areas ?? [] });
       if (d.me) addrStore.set(d.me, { at: Date.now(), data: d.addresses ?? [] });
-      return { profile: d.profile, services: d.services ?? [] };
+      return { profile: d.profile ? { ...d.profile, ...(extra ?? {}) } : null, services: d.services ?? [] };
     }
     // احتياطي: الطريقة القديمة
     const [{ data: profile }, { data: services }] = await Promise.all([
       supabase
         .from('provider_profiles')
-        .select('id, business_name, description, is_verified, is_available, away_until, rating_avg, rating_count, business_address')
+        .select(`id, business_name, description, is_verified, is_available, away_until, rating_avg, rating_count, logo_url, cover_url, ${LAUNDRY_COLS}`)
         .eq('id', id)
         .single(),
       supabase
@@ -320,6 +376,7 @@ export type Booking = {
   quote_prev_price: number | null;
   quote_note: string | null;
   cancel_reason: string | null;
+  quote_reject_reason?: string | null;
   provider_profiles: { business_name: string; logo_url?: string | null; cover_url?: string | null } | null;
   services: { name_ar: string; name_en: string } | null;
 };
@@ -335,7 +392,7 @@ export async function getMyBookings(uid: string, force = false): Promise<Booking
   if (!force && hit && Date.now() - hit.at < 30_000) return hit.data;
   const { data } = await supabase
     .from('bookings')
-    .select('id, booking_number, status, scheduled_at, quoted_price, final_price, pricing_model, quote_prev_status, quote_prev_price, quote_note, cancel_reason, provider_profiles(business_name), services(name_ar, name_en)')
+    .select('id, booking_number, status, scheduled_at, quoted_price, final_price, pricing_model, quote_prev_status, quote_prev_price, quote_note, cancel_reason, quote_reject_reason, provider_profiles(business_name, logo_url, cover_url), services(name_ar, name_en)')
     .eq('customer_id', uid)
     .order('created_at', { ascending: false });
   const list = (data ?? []) as unknown as Booking[];
@@ -370,14 +427,20 @@ export async function deleteAddress(uid: string, id: string) {
 
 // ---------- بيتنادى لما رقم نسخة الأقسام يتغير ----------
 export function clearCatalogCaches() {
+  laundriesStore.clear();
   providerStore.clear();
   providerSeed.clear();
   psStore.clear();
 }
 
 // ---------- رد العميل على عرض السعر ----------
-export async function answerQuote(bookingId: string, accept: boolean) {
+// الرفض لازم معاه سبب: المغسلة بتشوفه وتقدر تبعت عرض جديد
+export async function answerQuote(bookingId: string, accept: boolean, reason?: string) {
   invalidateBookings();
-  const { data, error } = await supabase.rpc('answer_quote', { p_booking: bookingId, p_accept: accept });
+  const { data, error } = await supabase.rpc('answer_quote', {
+    p_booking: bookingId,
+    p_accept: accept,
+    p_reason: accept ? null : reason?.trim() || null,
+  });
   return { status: (data as string | null) ?? null, error };
 }

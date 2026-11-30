@@ -37,6 +37,12 @@
         }
       ],
       "expo-localization",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "تاسكاية بتستخدم موقعك عشان تعرّفك المغاسل القريبة منك وبُعد كل مغسلة عنك."
+        }
+      ],
       "expo-secure-store",
       "expo-font",
       "expo-web-browser",

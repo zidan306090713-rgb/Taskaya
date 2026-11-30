@@ -98,12 +98,15 @@ export function useInbox() {
 // نص الإشعار بلغة التطبيق (إشعارات حجز العميل بتتكتب من الحالة نفسها)
 const BOOKING: Record<string, [string, string]> = {
   accepted: ['تم قبول طلبك', 'Request accepted'],
-  confirmed: ['حجزك مؤكد', 'Booking confirmed'],
-  awaiting_customer_approval: ['عرض سعر جديد', 'New price quote'],
-  in_progress: ['بدأ العمل على طلبك', 'Work has started'],
-  completed: ['تم تنفيذ خدمتك', 'Service completed'],
-  cancelled: ['تم إلغاء الحجز', 'Booking cancelled'],
-  rejected: ['اعتذر مقدم الخدمة عن طلبك', 'Provider declined your request'],
+  confirmed: ['طلبك مؤكد', 'Order confirmed'],
+  awaiting_customer_approval: ['عرض سعر وصلك', 'Price quote received'],
+  picked_up: ['المغسلة استلمت السجاد', 'Carpets picked up'],
+  in_progress: ['جاري تنظيف السجاد', 'Cleaning in progress'],
+  ready: ['السجاد جاهز للتسليم', 'Carpets are ready'],
+  out_for_delivery: ['السجاد في الطريق إليك', 'On the way to you'],
+  completed: ['تم تسليم السجاد', 'Carpets delivered'],
+  cancelled: ['تم إلغاء الطلب', 'Order cancelled'],
+  rejected: ['المغسلة اعتذرت عن طلبك', 'The laundry declined your order'],
 };
 export function textOf(i: InboxItem): { title: string; body: string } {
   const t = i.status ? BOOKING[i.status] : undefined;

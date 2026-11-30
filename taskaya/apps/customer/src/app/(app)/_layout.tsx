@@ -54,6 +54,8 @@ export default function AppLayout() {
       <Stack.Screen name="category/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="provider/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="booking/[psid]" options={{ headerShown: false }} />
+      {/* الإشعارات بتتفتح فورًا زي التابات (طلباتي/حسابي): السلايد كان بيخفي الصفحة اللي ورا من أول لحظة فيبان "فلاش" */}
+      <Stack.Screen name="inbox" options={{ headerShown: false, animation: 'none' }} />
     </Stack>
   );
 }

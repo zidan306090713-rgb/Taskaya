@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { ComponentProps, useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,8 +26,14 @@ function look(i: InboxItem, accent: string): { icon: IconName; color: string } {
       return { icon: 'shield-checkmark', color: '#16A34A' };
     case 'awaiting_customer_approval':
       return { icon: 'pricetag', color: '#7C3AED' };
+    case 'picked_up':
+      return { icon: 'cube', color: '#0891B2' };
     case 'in_progress':
-      return { icon: 'construct', color: '#2563EB' };
+      return { icon: 'water', color: '#2563EB' };
+    case 'ready':
+      return { icon: 'checkmark-circle', color: '#7C3AED' };
+    case 'out_for_delivery':
+      return { icon: 'car', color: '#2563EB' };
     case 'completed':
       return { icon: 'checkmark-done', color: '#16A34A' };
     case 'cancelled':
@@ -49,6 +55,8 @@ function timeOf(iso: string) {
   return d.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', { weekday: 'long', day: 'numeric', month: 'short' });
 }
 
+let lastHeadH = 0;
+
 export default function Inbox() {
   const { c } = useTheme();
   const st = useMemo(() => makeStyles(c), [c]);
@@ -57,7 +65,8 @@ export default function Inbox() {
   const uid = session?.user.id ?? '';
   const pro = isProvider(session);
   const { items, unread, isUnread } = useInbox();
-  const [headH, setHeadH] = useState(0);
+  // ارتفاع الهيدر: آخر قيمة اتقاست (أو تقدير قريب) عشان القايمة ماتتنططش أول ما الصفحة تفتح
+  const [headH, setHeadH] = useState(() => lastHeadH || insets.top + 96);
   const [only, setOnly] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -123,8 +132,12 @@ export default function Inbox() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Stack.Screen options={{ headerShown: false }} />
-      <View style={st.headWrap} onLayout={(e) => setHeadH(e.nativeEvent.layout.height)}>
+      <View
+        style={st.headWrap}
+        onLayout={(e) => {
+          lastHeadH = Math.round(e.nativeEvent.layout.height);
+          setHeadH(lastHeadH);
+        }}>
       <GradientHeader
         title={tr('الإشعارات', 'Notifications')}
         subtitle={unread ? tr(`${unread} غير مقروءة`, `${unread} unread`) : tr('كله مقروء', 'All caught up')}

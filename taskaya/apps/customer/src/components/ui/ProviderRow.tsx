@@ -6,9 +6,13 @@ import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { isRTL, tr } from '@/i18n';
-import { isOpen, prefetchProvider, ProviderCard as P } from '@/lib/api';
+import { isOpen, prefetchProvider, ProviderCard as P, unitText } from '@/lib/api';
 import { useTheme } from '@/providers/ThemeProvider';
 import { fonts, Palette } from '@/theme';
+
+// المسافة: أقل من كيلو بالمتر، غير كده كيلو برقم عشري واحد
+export const kmText = (km: number) =>
+  km < 1 ? tr(`${Math.max(50, Math.round((km * 1000) / 50) * 50)} متر`, `${Math.max(50, Math.round((km * 1000) / 50) * 50)} m`) : tr(`${km.toFixed(1)} كم`, `${km.toFixed(1)} km`);
 
 const WEB_GLASS =
   Platform.OS === 'web'
@@ -73,13 +77,23 @@ export function ProviderRow({ p, height }: { p: P; height: number }) {
                 <Text style={styles.name} numberOfLines={1}>{p.business_name}</Text>
                 {p.is_verified ? <Ionicons name="checkmark-circle" size={17} color={c.accentText} /> : null}
               </View>
-              {p.description ? <Text style={styles.desc} numberOfLines={2}>{p.description}</Text> : null}
+              {p.distance_km != null ? (
+                <View style={styles.distRow}>
+                  <Ionicons name={p.is_near ? 'navigate' : 'location-outline'} size={12} color={p.is_near ? c.accentText : c.textSecondary} />
+                  <Text style={[styles.dist, p.is_near && { color: c.accentText }]} numberOfLines={1}>
+                    {p.is_near ? `${tr('قريبة منك', 'Near you')} · ` : ''}
+                    {kmText(p.distance_km)}
+                  </Text>
+                </View>
+              ) : null}
+              {p.description ? <Text style={styles.desc} numberOfLines={p.distance_km != null ? 1 : 2}>{p.description}</Text> : null}
             </View>
             <View style={styles.bottom}>
               {p.min_price != null ? (
                 <Text style={styles.price} numberOfLines={1}>
                   <Text style={styles.from}>{tr('يبدأ من ', 'From ')}</Text>
                   {p.min_price} {tr('ج.م', 'EGP')}
+                  {p.price_unit ? <Text style={styles.from}> {unitText(p.price_unit)}</Text> : null}
                 </Text>
               ) : (
                 <Text style={styles.price} numberOfLines={1}>{tr('حسب العرض', 'Custom quote')}</Text>
@@ -163,6 +177,8 @@ const makeStyles = (c: Palette) =>
     nameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
     name: { fontFamily: fonts.bold, fontSize: 16, color: c.text, flexShrink: 1 },
     desc: { fontFamily: fonts.regular, fontSize: 12.5, lineHeight: 19, color: c.textSecondary, marginTop: 3 },
+    distRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
+    dist: { fontFamily: fonts.semibold, fontSize: 12, color: c.textSecondary },
     bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
     price: { fontFamily: fonts.bold, fontSize: 15, color: c.accentText, flexShrink: 1 },
     from: { fontFamily: fonts.regular, fontSize: 11.5, color: c.textSecondary },

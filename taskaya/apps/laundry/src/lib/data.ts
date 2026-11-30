@@ -70,6 +70,7 @@ export type Order = {
   number: number;
   status: string;
   createdAt: string;
+  updatedAt: string; // آخر تغيير (بنستخدمه لحساب إيراد الشهر من الطلبات اللي اتسلمت)
   scheduledAt: string | null;
   serviceName: string | null;
   requestText: string | null; // كلام العميل
@@ -141,6 +142,7 @@ function toOrder(b: RawOrder): Order {
     number: b.booking_number,
     status: b.status,
     createdAt: b.created_at,
+    updatedAt: b.updated_at ?? b.created_at,
     scheduledAt: b.scheduled_at,
     serviceName: b.service_name_ar,
     requestText: b.details,

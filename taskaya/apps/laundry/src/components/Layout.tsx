@@ -1,33 +1,53 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useUid } from '../lib/auth';
-import { getLaundry, signOut } from '../lib/data';
+import { signOut, updateLaundry } from '../lib/data';
+import { toEdit, useLaundry, useOrders } from '../lib/queries';
+import { statusOf } from '../lib/status';
 import { useTheme } from '../lib/theme';
+import { useToast } from '../lib/toast';
 import { Ico } from './Ico';
 import { OrbitLogo } from './OrbitLogo';
 
 const NAV = [
-  { to: '/', e: '📋', label: 'الطلبات' },
-  { to: '/wallet', e: '💰', label: 'المحفظة' },
-  { to: '/profile', e: '🏪', label: 'بيانات المغسلة' },
+  { to: '/', e: '🏠', label: 'الرئيسية', short: 'الرئيسية' },
+  { to: '/orders', e: '📋', label: 'الطلبات', short: 'الطلبات', badge: true },
+  { to: '/wallet', e: '💰', label: 'المحفظة', short: 'المحفظة' },
+  { to: '/profile', e: '🏪', label: 'بيانات المغسلة', short: 'المغسلة' },
 ];
 
 export default function Layout() {
   const uid = useUid();
   const qc = useQueryClient();
+  const toast = useToast();
   const { mode, toggle } = useTheme();
-  const { data: me } = useQuery({ queryKey: ['laundry', uid], queryFn: () => getLaundry(uid), enabled: !!uid });
+  const { data: me } = useLaundry();
+  const { data: orders } = useOrders();
+  const [switching, setSwitching] = useState(false);
+  const fresh = (orders ?? []).filter((o) => statusOf(o.status).tab === 'new').length;
 
   const logout = async () => {
     await signOut();
     qc.clear();
   };
 
+  // فتح/قفل استقبال الطلبات من أي صفحة
+  const toggleOpen = async () => {
+    if (!me || switching) return;
+    setSwitching(true);
+    const err = await updateLaundry(uid, { ...toEdit(me), isAvailable: !me.isAvailable });
+    await qc.invalidateQueries({ queryKey: ['laundry', uid] });
+    setSwitching(false);
+    if (err) toast(err, 'error');
+    else toast(me.isAvailable ? 'قفلنا استقبال الطلبات' : 'المغسلة بقت بتستقبل طلبات');
+  };
+
   return (
     <div className="shell">
       <aside className="side">
         <div className="brand">
-          <OrbitLogo size={46} />
+          <span className="brand-mark"><OrbitLogo size={40} /></span>
           <div>
             <div className="brand-name">TASKAYA</div>
             <div className="brand-sub">بوابة المغاسل</div>
@@ -39,25 +59,33 @@ export default function Layout() {
             <NavLink key={n.to} to={n.to} end className={({ isActive }) => `nav-item${isActive ? ' on' : ''}`}>
               <Ico e={n.e} />
               <span>{n.label}</span>
+              {n.badge && fresh ? <span className="nav-badge">{fresh.toLocaleString('ar-EG')}</span> : null}
             </NavLink>
           ))}
         </nav>
 
         <div className="side-foot">
           {me ? (
-            <div className="me">
-              {me.logoUrl ? <img src={me.logoUrl} alt="" className="me-logo" /> : <span className="me-logo ph"><Ico e="🧺" /></span>}
-              <div className="me-txt">
-                <b>{me.name}</b>
-                <span className={me.isAvailable ? 'dot-on' : 'dot-off'}>{me.isAvailable ? 'بتستقبل طلبات' : 'مش بتستقبل طلبات'}</span>
-              </div>
-            </div>
+            <button className={`avail${me.isAvailable ? ' on' : ''}`} onClick={() => void toggleOpen()} disabled={switching}>
+              <span className="avail-dot" />
+              <span className="avail-txt">
+                <b>{me.isAvailable ? 'بتستقبل طلبات' : 'مقفولة دلوقتي'}</b>
+                <small>{me.isAvailable ? 'دوس عشان تقفل مؤقتًا' : 'العملاء مش شايفينك — دوس للفتح'}</small>
+              </span>
+              <span className={`mini-switch${me.isAvailable ? ' on' : ''}`} />
+            </button>
           ) : null}
-          <div className="side-btns">
-            <button className="icon-btn" onClick={toggle} title={mode === 'dark' ? 'الوضع الفاتح' : 'الوضع الليلي'}>
+
+          <div className="me">
+            {me?.logoUrl ? <img src={me.logoUrl} alt="" className="me-logo" /> : <span className="me-logo ph"><Ico e="🧺" /></span>}
+            <div className="me-txt">
+              <b>{me?.name ?? '…'}</b>
+              <span>{me?.ratingCount ? `★ ${me.rating.toFixed(1)} · ${me.ratingCount.toLocaleString('ar-EG')} تقييم` : 'لسه مفيش تقييمات'}</span>
+            </div>
+            <button className="side-icon" onClick={toggle} title={mode === 'dark' ? 'الوضع الفاتح' : 'الوضع الليلي'}>
               <Ico e={mode === 'dark' ? '☀' : '🌙'} />
             </button>
-            <button className="icon-btn" onClick={() => void logout()} title="خروج">
+            <button className="side-icon" onClick={() => void logout()} title="خروج">
               <Ico e="🚪" />
             </button>
           </div>
@@ -67,10 +95,16 @@ export default function Layout() {
       {/* الموبايل: شريط فوق + تنقّل تحت */}
       <header className="topbar">
         <div className="brand">
-          <OrbitLogo size={34} />
+          <OrbitLogo size={30} />
           <div className="brand-name">TASKAYA</div>
         </div>
-        <div className="side-btns">
+        <div className="top-btns">
+          {me ? (
+            <button className={`avail-pill${me.isAvailable ? ' on' : ''}`} onClick={() => void toggleOpen()} disabled={switching}>
+              <span className="avail-dot" />
+              {me.isAvailable ? 'مفتوحة' : 'مقفولة'}
+            </button>
+          ) : null}
           <button className="icon-btn" onClick={toggle} aria-label="تغيير الوضع">
             <Ico e={mode === 'dark' ? '☀' : '🌙'} />
           </button>
@@ -87,8 +121,11 @@ export default function Layout() {
       <nav className="bottom-nav">
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} end className={({ isActive }) => `bn-item${isActive ? ' on' : ''}`}>
-            <Ico e={n.e} size={20} />
-            <span>{n.label}</span>
+            <span className="bn-ic">
+              <Ico e={n.e} size={20} />
+              {n.badge && fresh ? <i>{fresh.toLocaleString('ar-EG')}</i> : null}
+            </span>
+            <span>{n.short}</span>
           </NavLink>
         ))}
       </nav>

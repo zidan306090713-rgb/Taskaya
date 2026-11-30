@@ -1,82 +1,124 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Ico } from '../components/Ico';
-import { useUid } from '../lib/auth';
-import { getLedger } from '../lib/data';
+import type { LedgerRow } from '../lib/data';
 import { dateOnly, money } from '../lib/format';
+import { useLedger } from '../lib/queries';
 
 // نفس كلام محفظة التطبيق (pro/wallet)
 const KIND: Record<string, { ar: string; e: string }> = {
-  commission: { ar: 'عمولة طلب كاش', e: '🧾' },
+  commission: { ar: 'عمولة طلب', e: '🧾' },
   online_earning: { ar: 'مستحقاتك من طلب أونلاين', e: '💵' },
   settlement: { ar: 'سدّدت لتاسكاية', e: '⬆' },
   payout: { ar: 'تاسكاية حوّلتلك', e: '⬇' },
   adjustment: { ar: 'تسوية', e: '⇄' },
 };
 
+type Filter = 'all' | 'commission' | 'paid' | 'other';
+const FILTERS: { key: Filter; ar: string; test: (r: LedgerRow) => boolean }[] = [
+  { key: 'all', ar: 'الكل', test: () => true },
+  { key: 'commission', ar: 'عمولات', test: (r) => r.kind === 'commission' },
+  { key: 'paid', ar: 'تسديدات وتحويلات', test: (r) => r.kind === 'settlement' || r.kind === 'payout' },
+  { key: 'other', ar: 'تسويات', test: (r) => r.kind === 'adjustment' || r.kind === 'online_earning' },
+];
+
+const monthKey = (iso: string) => new Date(iso).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' });
+
 export default function WalletPage() {
-  const uid = useUid();
-  const q = useQuery({ queryKey: ['ledger', uid], queryFn: () => getLedger(uid), enabled: !!uid });
+  const q = useLedger();
+  const [filter, setFilter] = useState<Filter>('all');
   const rows = q.data ?? [];
   // موجب = على المغسلة لتاسكاية · سالب = ليها عند تاسكاية
   const balance = rows.reduce((a, r) => a + r.amount, 0);
   const owes = balance > 0.004;
   const credit = balance < -0.004;
+  const now = new Date();
+  const thisMonth = rows.filter((r) => {
+    const d = new Date(r.createdAt);
+    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  });
+  const monthCommission = thisMonth.filter((r) => r.kind === 'commission').reduce((a, r) => a + r.amount, 0);
+  const paidTotal = rows.filter((r) => r.kind === 'settlement').reduce((a, r) => a + Math.abs(r.amount), 0);
+  const lastPaid = rows.find((r) => r.kind === 'settlement');
+
+  const shown = rows.filter(FILTERS.find((f) => f.key === filter)!.test);
+  const groups: { month: string; items: LedgerRow[] }[] = [];
+  for (const r of shown) {
+    const m = monthKey(r.createdAt);
+    const g = groups[groups.length - 1];
+    if (g && g.month === m) g.items.push(r);
+    else groups.push({ month: m, items: [r] });
+  }
 
   return (
     <div className="page narrow">
       <div className="page-head">
         <div>
+          <p className="eyebrow">حسابك مع تاسكاية</p>
           <h1>المحفظة</h1>
-          <p className="muted">حسابك مع تاسكاية</p>
         </div>
-        <button className="btn ghost" onClick={() => void q.refetch()} disabled={q.isFetching}>
-          <Ico e="🔄" className={q.isFetching ? 'spin' : ''} />
-          تحديث
-        </button>
+        <div className="head-actions">
+          <button className="btn ghost" onClick={() => void q.refetch()} disabled={q.isFetching}>
+            <Ico e="🔄" className={q.isFetching ? 'spin' : ''} /> تحديث
+          </button>
+        </div>
       </div>
 
-      <div className={`glass balance${owes ? ' owes' : ''}`}>
-        <div className="bal-label">
-          <span className="bal-ic"><Ico e="💰" /></span>
-          {owes ? 'عليك لتاسكاية' : credit ? 'ليك عند تاسكاية' : 'رصيدك'}
+      <div className="wallet-hero">
+        <div className="wh-label">
+          <Ico e="💰" /> {owes ? 'المطلوب منك لتاسكاية' : credit ? 'ليك عند تاسكاية' : 'رصيدك'}
         </div>
-        <div className="bal-num">{q.isPending ? '…' : money(Math.abs(balance))}</div>
-        <p className="muted small">
-          الطلبات الكاش بتتسجل عليك عمولتها، والأونلاين بيتسجل ليك صافيها — وأي مديونية بتتخصم من مستحقاتك.
+        <div className="wh-num">{q.isPending ? '…' : money(Math.abs(balance))}</div>
+        <p className="wh-note">
+          {owes
+            ? 'العمولة بتتسجل مرة واحدة أول ما العميل يوافق على العرض. التسوية أسبوعية مع فريق تاسكاية.'
+            : 'مفيش عليك أي مبالغ دلوقتي.'}
         </p>
+        <div className="wh-stats">
+          <div><span>عمولات الشهر ده</span><b>{money(monthCommission)}</b></div>
+          <div><span>إجمالي اللي سدّدته</span><b>{money(paidTotal)}</b></div>
+          <div><span>آخر تسديد</span><b>{lastPaid ? dateOnly(lastPaid.createdAt) : '—'}</b></div>
+        </div>
       </div>
 
-      <div className="section-title">
-        <Ico e="🧾" /> كشف الحساب
-        {rows.length ? <span className="count">{rows.length.toLocaleString('ar-EG')}</span> : null}
+      <div className="section-row">
+        <h2 className="section-title"><Ico e="🧾" /> كشف الحساب</h2>
+        <div className="tabs">
+          {FILTERS.map((f) => (
+            <button key={f.key} className={`tab sm${filter === f.key ? ' on' : ''}`} onClick={() => setFilter(f.key)}>{f.ar}</button>
+          ))}
+        </div>
       </div>
 
       {q.isError ? (
-        <div className="glass empty">
+        <div className="card empty">
           <Ico e="⚠" size={28} />
           <b>معرفناش نجيب كشف الحساب</b>
           <button className="btn ghost" onClick={() => void q.refetch()}>حاول تاني</button>
         </div>
       ) : null}
-      {q.isPending && !q.isError ? <div className="glass card-skel" /> : null}
-      {!q.isPending && !q.isError && rows.length === 0 ? (
-        <div className="glass empty">
-          <Ico e="🧾" size={28} />
-          <b>لسه مفيش حركات</b>
+      {q.isPending && !q.isError ? <div className="card card-skel" /> : null}
+      {!q.isPending && !q.isError && shown.length === 0 ? (
+        <div className="card empty">
+          <span className="empty-ic"><Ico e="🧾" size={26} /></span>
+          <b>{rows.length ? 'مفيش حركات من النوع ده' : 'لسه مفيش حركات'}</b>
         </div>
       ) : null}
-      {rows.length ? (
-        <div className="glass ledger">
-          {rows.map((r) => {
+
+      {groups.map((g) => (
+        <section key={g.month} className="card ledger">
+          <div className="l-month">
+            <b>{g.month}</b>
+            <span className="muted small">{g.items.length.toLocaleString('ar-EG')} حركة</span>
+          </div>
+          {g.items.map((r) => {
             const k = KIND[r.kind] ?? { ar: r.kind, e: '⇄' };
             return (
               <div key={r.id} className="l-row">
-                <span className="l-ic"><Ico e={k.e} /></span>
+                <span className={`l-ic${r.amount > 0 ? ' debt' : ' credit'}`}><Ico e={k.e} /></span>
                 <div className="l-txt">
-                  <b>{k.ar}</b>
+                  <b>{k.ar}{r.orderNumber ? <span className="muted"> · طلب #{r.orderNumber}</span> : null}</b>
                   <span className="muted small">
                     {dateOnly(r.createdAt)}
-                    {r.orderNumber ? ` · طلب #${r.orderNumber}` : ''}
                     {r.note ? ` · ${r.note}` : ''}
                   </span>
                 </div>
@@ -86,8 +128,8 @@ export default function WalletPage() {
               </div>
             );
           })}
-        </div>
-      ) : null}
+        </section>
+      ))}
     </div>
   );
 }

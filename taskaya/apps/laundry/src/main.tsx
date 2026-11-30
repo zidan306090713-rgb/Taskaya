@@ -6,9 +6,10 @@ import App from './App';
 import { Nebula } from './components/Nebula';
 import { AuthProvider } from './lib/auth';
 import { ThemeProvider } from './lib/theme';
+import { ToastProvider } from './lib/toast';
 import './index.css';
 
-// مفيش polling ولا Realtime (تكلفة السيرفر): البيانات بتتحدث لما ترجع للصفحة أو تدوس "تحديث"
+// مفيش polling ولا Realtime (تكلفة السيرفر): البيانات بتتحدث لما ترجع للصفحة أو تدوس "تحديث" (أو R)
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000, retry: 1 } } });
 
 createRoot(document.getElementById('root')!).render(
@@ -18,7 +19,9 @@ createRoot(document.getElementById('root')!).render(
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <AuthProvider>
-            <App />
+            <ToastProvider>
+              <App />
+            </ToastProvider>
           </AuthProvider>
         </BrowserRouter>
       </QueryClientProvider>

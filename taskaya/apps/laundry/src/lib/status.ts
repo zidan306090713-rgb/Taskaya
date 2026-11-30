@@ -62,3 +62,31 @@ export const cancelStatusFor = (s: string) => (s === 'pending' ? 'rejected' : 'c
 export const isWaiting = (s: string) => statusOf(s).tab === 'waiting';
 export const isFinished = (s: string) => s === 'completed';
 export const isCancelled = (s: string) => s === 'cancelled' || s === 'rejected';
+
+// ===== مراحل الطلب (شريط التقدم في التفاصيل + أعمدة لوحة الشغل) =====
+export const STEPS: { key: string; ar: string }[] = [
+  { key: 'pending', ar: 'عرض السعر' },
+  { key: 'confirmed', ar: 'مؤكد' },
+  { key: 'picked_up', ar: 'الاستلام' },
+  { key: 'in_progress', ar: 'التنظيف' },
+  { key: 'ready', ar: 'جاهز' },
+  { key: 'out_for_delivery', ar: 'التوصيل' },
+  { key: 'completed', ar: 'اتسلّم' },
+];
+
+const STEP_OF: Record<string, number> = {
+  pending: 0, accepted: 0, quotation_submitted: 0, awaiting_customer_approval: 0,
+  confirmed: 1, picked_up: 2, in_progress: 3, ready: 4, out_for_delivery: 5, completed: 6,
+};
+export const stepIndex = (s: string) => STEP_OF[s] ?? -1;
+
+// أعمدة لوحة الشغل (كل حالة شغالة ليها عمود)
+export const BOARD: { key: string; ar: string; statuses: string[] }[] = [
+  { key: 'new', ar: 'جديدة', statuses: ['pending', 'accepted', 'quotation_submitted'] },
+  { key: 'waiting', ar: 'مستنية العميل', statuses: ['awaiting_customer_approval'] },
+  { key: 'confirmed', ar: 'مؤكدة', statuses: ['confirmed'] },
+  { key: 'picked_up', ar: 'اتستلمت', statuses: ['picked_up'] },
+  { key: 'in_progress', ar: 'بتتنضف', statuses: ['in_progress'] },
+  { key: 'ready', ar: 'جاهزة', statuses: ['ready'] },
+  { key: 'out_for_delivery', ar: 'في الطريق', statuses: ['out_for_delivery'] },
+];

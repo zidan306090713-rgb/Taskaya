@@ -43,6 +43,21 @@ function cssVars(mode: ThemeMode): Record<string, string> {
     '--star-glow': dk ? rgba(BLUE.light, 0.45) : 'rgba(255,255,255,0)',
     '--switch-off': dk ? 'rgba(255,255,255,0.18)' : rgba(NAVY, 0.16),
 
+    // أسطح صلبة (الكروت) + الشريط الجانبي الكحلي (ثابت في الوضعين)
+    '--surface': dk ? '#0E1C42' : '#FFFFFF',
+    '--surface-2': dk ? '#12234F' : '#F7F9FC',
+    '--surface-border': dk ? 'rgba(255,255,255,0.08)' : 'rgba(11,27,63,0.07)',
+    '--side-bg': dk ? '#050D24' : NAVY,
+    '--side-ink': '#E9EEFA',
+    '--side-muted': '#8D9AC0',
+    '--side-line': 'rgba(255,255,255,0.08)',
+    '--side-hover': 'rgba(255,255,255,0.06)',
+    '--shadow-lg': dk ? '0 24px 60px rgba(0,0,0,0.45)' : '0 24px 60px rgba(11,27,63,0.16)',
+    '--shadow-sm': dk ? '0 1px 2px rgba(0,0,0,0.3)' : '0 1px 2px rgba(11,27,63,0.05), 0 4px 14px rgba(11,27,63,0.05)',
+    '--warn': dk ? '#FBBF24' : '#B45309',
+    '--warn-soft': dk ? 'rgba(251,191,36,0.12)' : 'rgba(217,119,6,0.09)',
+    '--ok-soft': dk ? 'rgba(74,222,128,0.12)' : 'rgba(21,128,61,0.08)',
+
     '--ok': dk ? '#4ADE80' : '#15803D',
     '--danger': dk ? '#F87171' : '#DC2626',
     '--danger-soft': dk ? 'rgba(248,113,113,0.12)' : 'rgba(220,38,38,0.07)',

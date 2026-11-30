@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
 import { useAuth } from './lib/auth';
+import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
 import Orders from './pages/Orders';
 import Profile from './pages/Profile';
@@ -19,7 +20,8 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<RequireLaundry><Layout /></RequireLaundry>}>
-        <Route index element={<Orders />} />
+        <Route index element={<Dashboard />} />
+        <Route path="orders" element={<Orders />} />
         <Route path="wallet" element={<WalletPage />} />
         <Route path="profile" element={<Profile />} />
       </Route>

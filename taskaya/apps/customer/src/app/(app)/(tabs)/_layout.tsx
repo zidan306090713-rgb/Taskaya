@@ -1,13 +1,13 @@
-import { Redirect } from 'expo-router';
 import { AppTabs } from '@/components/AppTabs';
+import { LaundryAccountNotice } from '@/components/LaundryAccountNotice';
 import { tr } from '@/i18n';
 import { isProvider } from '@/lib/provider';
 import { useAuth } from '@/providers/AuthProvider';
 
-// تابات العميل — ولو اللي داخل مقدم خدمة بيتحوّل لشاشاته
+// تابات العميل — ولو اللي داخل حساب مغسلة بيشوف رسالة إن التطبيق للعملاء بس
 export default function TabsLayout() {
   const { session } = useAuth();
-  if (isProvider(session)) return <Redirect href={'/pro' as never} />;
+  if (isProvider(session)) return <LaundryAccountNotice />;
   return (
     <AppTabs
       tabs={[

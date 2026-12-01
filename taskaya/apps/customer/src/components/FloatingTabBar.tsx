@@ -140,7 +140,7 @@ export default function FloatingTabBar({ state, descriptors, navigation, base }:
               <View style={{ opacity: focused ? 0 : 1 }}>
                 {options.tabBarIcon?.({ color, size: 24, focused })}
               </View>
-              <Text style={[styles.label, { color, fontFamily: fonts.semibold }, Platform.OS === 'web' ? ({ writingDirection: layoutRTL() ? 'rtl' : 'ltr' } as any) : null]} numberOfLines={Platform.OS === 'web' ? undefined : 1}>
+              <Text style={[styles.label, { color, fontFamily: fonts.semibold, opacity: focused ? 0 : 1 }, Platform.OS === 'web' ? ({ writingDirection: layoutRTL() ? 'rtl' : 'ltr' } as any) : null]} numberOfLines={Platform.OS === 'web' ? undefined : 1}>
                 {label}
               </Text>
             </Pressable>

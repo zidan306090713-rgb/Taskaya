@@ -23,8 +23,8 @@ const PATHS: [Section, string][] = [
   ['home', '/'],
   ['bookings', '/bookings'],
   ['providers', '/providers'],
-  ['catalog', '/catalog'],
-  ['team', '/team'],
+  ['catalog', '/settings?tab=catalog'],
+  ['team', '/settings?tab=team'],
 ];
 
 // المالك (admin) = كل الصلاحيات. عضو الفريق (staff) = من جدول staff_permissions

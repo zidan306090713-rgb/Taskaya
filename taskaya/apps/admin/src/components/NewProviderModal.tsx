@@ -184,7 +184,7 @@ export default function NewProviderModal({ onClose }: { onClose: () => void }) {
       <aside className="drawer" onClick={(e) => e.stopPropagation()}>
         <header className="drawer-head">
           <div>
-            <div className="drawer-title">مقدم خدمة جديد</div>
+            <div className="drawer-title">مغسلة جديدة</div>
             <div className="muted small">{done ? 'تم الإنشاء' : `الخطوة ${step + 1} من 4 — ${STEPS[step]}`}</div>
           </div>
           <button className="icon-btn" onClick={onClose} disabled={busy} aria-label="إغلاق"><Ico e="✕" /></button>
@@ -235,9 +235,9 @@ export default function NewProviderModal({ onClose }: { onClose: () => void }) {
                   <input className="inp" dir="ltr" placeholder="كلمة السر (8 حروف على الأقل)" value={password} onChange={(e) => setPassword(e.target.value)} />
                   <button type="button" className="btn btn-neutral" title="كلمة سر عشوائية" onClick={() => setPassword(genPassword())}><Ico e="🎲" /></button>
                 </div>
-                <div className="muted small">كلمة السر اللي مقدم الخدمة هيدخل بيها التطبيق مع رقمه</div>
+                <div className="muted small">كلمة السر اللي المغسلة هتدخل بيها التطبيق مع رقمه</div>
               </label>
-              <p className="note"><Ico e="📱" /> مقدم الخدمة هيدخل بالرقم ده بكود SMS — مفيش كلمة سر.</p>
+              <p className="note"><Ico e="📱" /> المغسلة هتدخل بالرقم ده بكود SMS — مفيش كلمة سر.</p>
             </section>
           ) : step === 1 ? (
             <section className="section">
@@ -374,7 +374,7 @@ export default function NewProviderModal({ onClose }: { onClose: () => void }) {
               <button className="btn btn-primary" onClick={next}>التالي</button>
             ) : (
               <button className="btn btn-primary" disabled={busy} onClick={() => { setErr(''); create.mutate(); }}>
-                {busy ? 'جاري الإنشاء…' : '✓ إنشاء مقدم الخدمة'}
+                {busy ? 'جاري الإنشاء…' : '✓ إنشاء المغسلة'}
               </button>
             )}
           </footer>

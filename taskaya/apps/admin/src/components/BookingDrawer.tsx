@@ -72,7 +72,7 @@ export default function BookingDrawer({ b, onClose }: { b: Booking; onClose: () 
   const awaiting = b.status === 'awaiting_customer_approval';
   // لو العميل رفض: يرجع بالسعر القديم ولا يتلغي؟
   const base = awaiting ? b.quote_prev_status : b.status;
-  const keepsOnReject = base === 'confirmed' || base === 'in_progress';
+  const keepsOnReject = base === 'confirmed' || base === 'picked_up' || base === 'in_progress';
 
   const run = (a: Action) => {
     setErr('');
@@ -96,7 +96,7 @@ export default function BookingDrawer({ b, onClose }: { b: Booking; onClose: () 
       <aside className="drawer" onClick={(e) => e.stopPropagation()}>
         <header className="drawer-head">
           <div>
-            <div className="muted small">حجز رقم</div>
+            <div className="muted small">طلب رقم</div>
             <div className="drawer-title">#{b.booking_number}</div>
           </div>
           <span className={`badge t-${STATUS[b.status].tone}`}>{STATUS[b.status].label}</span>
@@ -112,7 +112,7 @@ export default function BookingDrawer({ b, onClose }: { b: Booking; onClose: () 
               <b dir="ltr">{b.customer?.phone ? <a href={`tel:${b.customer.phone}`}>{b.customer.phone}</a> : '—'}</b>
               <span>الخدمة</span>
               <b>{b.service?.name_ar || '—'}</b>
-              <span>مقدم الخدمة</span>
+              <span>المغسلة</span>
               <b>{b.provider?.business_name || 'لسه ما اتحددش (ترشيح)'}</b>
               <span>الميعاد</span>
               <b>{fmtDate(b.scheduled_at)}</b>
@@ -141,7 +141,7 @@ export default function BookingDrawer({ b, onClose }: { b: Booking; onClose: () 
                 <>
                   <span>العمولة</span>
                   <b>{money(b.commission_amount)}</b>
-                  <span>نصيب مقدم الخدمة</span>
+                  <span>نصيب المغسلة</span>
                   <b>{money(b.provider_earning)}</b>
                 </>
               ) : null}
@@ -149,7 +149,7 @@ export default function BookingDrawer({ b, onClose }: { b: Booking; onClose: () 
             {awaiting ? (
               <p className="note">
                 <Ico e="💬" /> مستني رد العميل{b.quote_note ? ` — «${b.quote_note}»` : ''}.
-                {keepsOnReject ? ' لو رفض: الحجز يرجع بالسعر القديم.' : ' لو رفض: الحجز يتلغي.'}
+                {keepsOnReject ? ' لو رفض: الطلب يرجع بالسعر القديم.' : ' لو رفض: الطلب يرجع «بانتظار عرض السعر».'}
               </p>
             ) : null}
             <p className="muted small mt"><Ico e="🔒" /> السعر مايتغيرش غير بعرض سعر يوافق عليه العميل.</p>
@@ -171,7 +171,7 @@ export default function BookingDrawer({ b, onClose }: { b: Booking; onClose: () 
                     <textarea className="inp" rows={2} placeholder="مثلاً: السجادة أكبر من المتفق عليه" value={qNote} onChange={(e) => setQNote(e.target.value)} />
                   </label>
                   <p className="muted small">
-                    العميل لازم يوافق. {keepsOnReject ? 'لو رفض، الحجز يرجع بالسعر الحالي.' : 'لو رفض، الحجز يتلغي.'}
+                    العميل لازم يوافق. {keepsOnReject ? 'لو رفض، الطلب يرجع بالسعر الحالي.' : 'لو رفض، الطلب يرجع «بانتظار عرض السعر».'}
                   </p>
                   <div className="actions">
                     <button className="btn btn-neutral" disabled={busy} onClick={() => setQuoting(false)}>رجوع</button>

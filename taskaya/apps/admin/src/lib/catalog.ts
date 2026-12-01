@@ -74,15 +74,15 @@ export async function deleteRow(kind: Kind, id: string) {
   if (error) throw error;
 }
 
-// IN_USE:<عدد مقدمي الخدمة>:<عدد الحجوزات> جاية من دالة الحذف
+// IN_USE:<عدد المغاسل>:<عدد الطلبات> جاية من دالة الحذف
 export function catalogError(e: unknown) {
   const err = e as { code?: string; message?: string };
   const m = err?.message ?? String(e);
   const used = m.match(/IN_USE:(\d+):(\d+)/);
   if (used) {
     const parts: string[] = [];
-    if (Number(used[1])) parts.push(`${used[1]} مقدم خدمة بيقدّمها`);
-    if (Number(used[2])) parts.push(`${used[2]} حجز عليها`);
+    if (Number(used[1])) parts.push(`${used[1]} مغسلة بتقدّمها`);
+    if (Number(used[2])) parts.push(`${used[2]} طلب عليها`);
     return `مش هينفع تتحذف: ${parts.join(' و')}. اقفلها بالمفتاح بدل الحذف.`;
   }
   if (err?.code === '23503' || m.includes('foreign key')) {

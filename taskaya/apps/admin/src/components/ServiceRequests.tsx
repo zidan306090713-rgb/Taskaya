@@ -71,7 +71,7 @@ function RequestCard({ r, canEdit }: { r: ServiceRequest; canEdit: boolean }) {
     act(true, n);
   }
   function reject() {
-    if (!note.trim()) return setErr('اكتب سبب الرفض، هيوصل لمقدم الخدمة');
+    if (!note.trim()) return setErr('اكتب سبب الرفض، هيوصل للمغسلة');
     act(false);
   }
 
@@ -104,7 +104,7 @@ function RequestCard({ r, canEdit }: { r: ServiceRequest; canEdit: boolean }) {
 
       {r.description ? <p className="sr-desc">{r.description}</p> : null}
       {r.review_note ? <div className="sr-prev">اترفضت قبل كده: {r.review_note}</div> : null}
-      {newProvider ? <div className="muted small">قبول الخدمة دي هيعتمد مقدم الخدمة كمان</div> : null}
+      {newProvider ? <div className="muted small">قبول الخدمة دي هيعتمد المغسلة كمان</div> : null}
       {err ? <div className="alert">{err}</div> : null}
 
       {!canEdit ? null : mode === 'idle' ? (
@@ -122,7 +122,7 @@ function RequestCard({ r, canEdit }: { r: ServiceRequest; canEdit: boolean }) {
         </div>
       ) : (
         <div className="sr-form">
-          <textarea className="inp" autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="سبب الرفض (هيوصل لمقدم الخدمة في إشعار)" />
+          <textarea className="inp" autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="سبب الرفض (هيوصل للمغسلة في إشعار)" />
           <button className="btn sr-danger-fill" disabled={busy} onClick={reject}>{busy ? 'جاري…' : 'تأكيد الرفض'}</button>
           <button className="btn" disabled={busy} onClick={() => setMode('idle')}>إلغاء</button>
         </div>

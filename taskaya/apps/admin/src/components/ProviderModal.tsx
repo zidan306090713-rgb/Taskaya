@@ -103,7 +103,7 @@ export default function ProviderModal({ p, onClose }: { p: Provider; onClose: ()
             {ask ? (
               <div className="reason">
                 <label className="field">
-                  سبب الرفض (هيظهر لمقدم الخدمة)
+                  سبب الرفض (هيظهر للمغسلة)
                   <textarea className="inp" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
                 </label>
                 <div className="actions">
@@ -188,7 +188,7 @@ export default function ProviderModal({ p, onClose }: { p: Provider; onClose: ()
   );
 }
 
-// دخول التطبيق: المالك يحط كلمة سر جديدة لمقدم الخدمة (بيدخل برقمه + كلمة السر زي العميل)
+// دخول التطبيق: المالك يحط كلمة سر جديدة للمغسلة (بيدخل برقمه + كلمة السر زي العميل)
 function PasswordSection({ id, phone }: { id: string; phone: string | null }) {
   const isOwner = useAuthPw().admin?.role === 'admin';
   const [pw, setPw] = useState('');

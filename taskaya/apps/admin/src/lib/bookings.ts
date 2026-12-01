@@ -6,7 +6,10 @@ export type Status =
   | 'quotation_submitted'
   | 'awaiting_customer_approval'
   | 'confirmed'
+  | 'picked_up'
   | 'in_progress'
+  | 'ready'
+  | 'out_for_delivery'
   | 'completed'
   | 'cancelled'
   | 'rejected';
@@ -51,13 +54,16 @@ export type HistoryRow = {
 };
 
 export const STATUS: Record<Status, { label: string; tone: string }> = {
-  pending: { label: 'مستني قبول', tone: 'amber' },
+  pending: { label: 'بانتظار عرض السعر', tone: 'amber' },
   accepted: { label: 'مقبول', tone: 'blue' },
   quotation_submitted: { label: 'عرض سعر', tone: 'violet' },
-  awaiting_customer_approval: { label: 'مستني موافقة العميل', tone: 'violet' },
+  awaiting_customer_approval: { label: 'عرض السعر عند العميل', tone: 'violet' },
   confirmed: { label: 'مؤكد', tone: 'teal' },
-  in_progress: { label: 'جاري التنفيذ', tone: 'sky' },
-  completed: { label: 'تم', tone: 'green' },
+  picked_up: { label: 'تم الاستلام', tone: 'blue' },
+  in_progress: { label: 'جاري التنظيف', tone: 'sky' },
+  ready: { label: 'جاهز للتسليم', tone: 'indigo' },
+  out_for_delivery: { label: 'في الطريق للعميل', tone: 'cyan' },
+  completed: { label: 'تم التسليم', tone: 'green' },
   cancelled: { label: 'ملغي', tone: 'gray' },
   rejected: { label: 'مرفوض', tone: 'red' },
 };
@@ -66,7 +72,10 @@ export const STATUS_ORDER: Status[] = [
   'pending',
   'awaiting_customer_approval',
   'confirmed',
+  'picked_up',
   'in_progress',
+  'ready',
+  'out_for_delivery',
   'completed',
   'cancelled',
   'rejected',
@@ -83,7 +92,7 @@ export type Action = {
   needsReason?: boolean;
 };
 
-const CANCEL: Action = { to: 'cancelled', label: 'إلغاء الحجز', kind: 'danger', needsReason: true };
+const CANCEL: Action = { to: 'cancelled', label: 'إلغاء الطلب', kind: 'danger', needsReason: true };
 const REJECT: Action = { to: 'rejected', label: 'رفض', kind: 'danger', needsReason: true };
 const QUOTE: Action = { special: 'quote', label: 'إرسال عرض سعر', kind: 'neutral' };
 
@@ -94,7 +103,7 @@ export function actionsFor(b: Booking): Action[] {
         ? [{ ...QUOTE, kind: 'primary' }, REJECT, CANCEL]
         : [{ to: 'confirmed', label: 'قبول وتأكيد', kind: 'primary' }, QUOTE, REJECT, CANCEL];
     case 'accepted':
-      return [{ to: 'confirmed', label: 'تأكيد الحجز', kind: 'primary' }, QUOTE, CANCEL];
+      return [{ to: 'confirmed', label: 'تأكيد الطلب', kind: 'primary' }, QUOTE, CANCEL];
     case 'quotation_submitted':
       return [{ ...QUOTE, kind: 'primary' }, CANCEL];
     case 'awaiting_customer_approval':
@@ -105,9 +114,15 @@ export function actionsFor(b: Booking): Action[] {
         CANCEL,
       ];
     case 'confirmed':
-      return [{ to: 'in_progress', label: 'بدء التنفيذ', kind: 'primary' }, QUOTE, CANCEL];
+      return [{ to: 'picked_up', label: 'تم استلام السجاد', kind: 'primary' }, QUOTE, CANCEL];
+    case 'picked_up':
+      return [{ to: 'in_progress', label: 'بدء التنظيف', kind: 'primary' }, { ...QUOTE, label: 'تعديل السعر بعد المعاينة' }, CANCEL];
     case 'in_progress':
-      return [{ to: 'completed', label: 'تم التنفيذ', kind: 'primary' }, QUOTE, CANCEL];
+      return [{ to: 'ready', label: 'جاهز للتسليم', kind: 'primary' }, QUOTE, CANCEL];
+    case 'ready':
+      return [{ to: 'out_for_delivery', label: 'خرج للتوصيل', kind: 'primary' }, { to: 'completed', label: 'تم التسليم', kind: 'neutral' }, CANCEL];
+    case 'out_for_delivery':
+      return [{ to: 'completed', label: 'تم التسليم', kind: 'primary' }, CANCEL];
     default:
       return [];
   }
@@ -180,11 +195,13 @@ export function addressText(a: Booking['address']) {
 const MESSAGES: Record<string, string> = {
   PRICE_NEEDS_QUOTE: 'السعر مايتغيرش غير بعرض سعر يوافق عليه العميل',
   USE_SEND_QUOTE: 'استخدم زرار "إرسال عرض سعر"',
-  USE_ANSWER_QUOTE: 'الحجز مستني رد العميل على عرض السعر',
+  USE_ANSWER_QUOTE: 'الطلب مستني رد العميل على عرض السعر',
   NO_PENDING_QUOTE: 'مفيش عرض سعر مستني رد',
   QUOTE_NOT_ALLOWED: 'مينفعش تبعت عرض سعر في الحالة دي',
   BAD_PRICE: 'اكتب سعر صحيح',
   NOT_ALLOWED: 'مش مسموح',
+  CANCEL_NOT_ALLOWED_NOW: 'مينفعش يتلغي بعد ما السجاد اتستلم',
+  REASON_REQUIRED: 'اكتب السبب',
 };
 
 export function friendlyError(e: unknown) {
@@ -195,7 +212,7 @@ export function friendlyError(e: unknown) {
   return m;
 }
 
-// حجز واحد بالتفاصيل (للرئيسية: بدل تحميل كل الحجوزات عشان نفتح واحد)
+// طلب واحد بالتفاصيل (للرئيسية: بدل تحميل كل الطلبات عشان نفتح واحد)
 type OneBooking = Awaited<ReturnType<typeof fetchBookings>>[number];
 export async function fetchBooking(id: string): Promise<OneBooking | null> {
   const { data, error } = await supabase.from('bookings').select(SELECT).eq('id', id).maybeSingle();

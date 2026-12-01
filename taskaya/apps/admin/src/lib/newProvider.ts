@@ -48,14 +48,14 @@ export async function uploadImage(file: File, kind: 'logo' | 'cover'): Promise<s
 }
 
 const ERRORS: Record<string, string> = {
-  PHONE_EXISTS: 'الرقم ده مسجّل قبل كده بحساب تاني (عميل أو مقدم خدمة)',
+  PHONE_EXISTS: 'الرقم ده مسجّل قبل كده بحساب تاني (عميل أو مغسلة)',
   NOT_ADMIN: 'حسابك مش أدمن',
   NAME_3_PARTS: 'الاسم لازم يكون ثلاثي',
   BAD_PHONE: 'رقم الموبايل مش صح',
   BUSINESS_NAME: 'اسم النشاط مطلوب',
   PRICE_REQUIRED: 'كل خدمة لازم يبقى ليها سعر (إلا اللي بعرض سعر)',
   WEAK_PASSWORD: 'كلمة السر لازم 8 حروف على الأقل',
-  NOT_PROVIDER: 'الحساب ده مش مقدم خدمة',
+  NOT_PROVIDER: 'الحساب ده مش مغسلة',
 };
 
 // كلمة سر قوية عشوائية (من غير حروف بتتلخبط زي 0/O و 1/l)
@@ -81,7 +81,7 @@ async function fnError(error: { message: string }): Promise<Error> {
   return new Error(ERRORS[code] ?? code);
 }
 
-// كلمة سر جديدة لمقدم خدمة موجود
+// كلمة سر جديدة لمغسلة موجود
 export async function setProviderPassword(id: string, password: string): Promise<void> {
   const { error } = await supabase.functions.invoke('create-provider', { body: { action: 'set_password', provider_id: id, password } });
   if (error) throw await fnError(error);

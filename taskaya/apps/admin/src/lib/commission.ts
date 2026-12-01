@@ -26,10 +26,10 @@ export async function fetchOverview(days: number): Promise<Overview> {
 export type LedgerKind = 'commission' | 'online_earning' | 'settlement' | 'payout' | 'adjustment';
 export type EntryKind = 'settlement' | 'payout' | 'adjustment';
 export const LEDGER_LABEL: Record<LedgerKind, string> = {
-  commission: 'عمولة حجز كاش',
-  online_earning: 'مستحقات حجز أونلاين',
-  settlement: 'سداد من مقدم الخدمة',
-  payout: 'تحويل لمقدم الخدمة',
+  commission: 'عمولة طلب كاش',
+  online_earning: 'مستحقات طلب أونلاين',
+  settlement: 'سداد من المغسلة',
+  payout: 'تحويل للمغسلة',
   adjustment: 'تسوية يدوية',
 };
 
@@ -88,12 +88,9 @@ export async function deleteRule(id: string) {
 }
 
 // نفس منطق commission_rate_for في قاعدة البيانات (للشرائح العامة) — لزرار "جرّب سعر"
-export function previewRate(rules: Rule[], kind: Kind, price: number): Rule | null {
-  const ok = rules.filter(
-    (r) => r.is_active && !r.provider_id && !r.category_id &&
-      (r.provider_kind === null || r.provider_kind === kind) && r.min_price <= price,
-  );
-  ok.sort((a, b) => Number(b.provider_kind !== null) - Number(a.provider_kind !== null) || b.min_price - a.min_price);
+export function previewRate(rules: Rule[], price: number): Rule | null {
+  const ok = rules.filter((r) => r.is_active && !r.provider_id && !r.category_id && r.provider_kind === null && r.min_price <= price);
+  ok.sort((a, b) => b.min_price - a.min_price);
   return ok[0] ?? null;
 }
 
@@ -102,7 +99,7 @@ export function rpcError(e: unknown): string {
   if (m.includes('FORBIDDEN')) return 'مالكش صلاحية على الفلوس';
   if (m.includes('BAD_AMOUNT')) return 'اكتب مبلغ صحيح أكبر من صفر';
   if (m.includes('BAD_RULE')) return 'اكتب سعر بداية صحيح ونسبة من 0 لـ 100';
-  if (m.includes('KIND_ADMIN_ONLY')) return 'نوع مقدم الخدمة بيتغير من اللوحة بس';
+  if (m.includes('KIND_ADMIN_ONLY')) return 'نوع المغسلة بيتغير من اللوحة بس';
   if (m.includes('row-level security')) return 'مالكش صلاحية تعدّل ده';
   return m;
 }

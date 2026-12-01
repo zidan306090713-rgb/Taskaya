@@ -7,14 +7,14 @@ import { supabase } from '../lib/supabase';
 import { ACCENTS, useTheme } from '../lib/theme';
 import { OrbitLogo } from './OrbitLogo';
 
-const LINKS: { to: string; label: string; short: string; icon: string; end: boolean; section: Section }[] = [
-  { to: '/', label: 'الرئيسية', short: 'الرئيسية', icon: '🏠', end: true, section: 'home' },
-  { to: '/bookings', label: 'الحجوزات', short: 'الحجوزات', icon: '📋', end: false, section: 'bookings' },
-  { to: '/providers', label: 'مقدمي الخدمة', short: 'المقدمين', icon: '🏢', end: false, section: 'providers' },
-  { to: '/commission', label: 'العمولات', short: 'العمولات', icon: '💰', end: false, section: 'money' },
-  { to: '/messages', label: 'الرسائل', short: 'الرسائل', icon: '📣', end: false, section: 'team' },
-  { to: '/catalog', label: 'الأقسام والخدمات', short: 'الأقسام', icon: '🧰', end: false, section: 'catalog' },
-  { to: '/team', label: 'الفريق', short: 'الفريق', icon: '👥', end: false, section: 'team' },
+// الإعدادات بتظهر لو العضو معاه صلاحية الأقسام أو الفريق
+const LINKS: { to: string; label: string; short: string; icon: string; end: boolean; sections: Section[] }[] = [
+  { to: '/', label: 'الرئيسية', short: 'الرئيسية', icon: '🏠', end: true, sections: ['home'] },
+  { to: '/bookings', label: 'الطلبات', short: 'الطلبات', icon: '📋', end: false, sections: ['bookings'] },
+  { to: '/providers', label: 'المغاسل', short: 'المغاسل', icon: '🧺', end: false, sections: ['providers'] },
+  { to: '/commission', label: 'التسوية', short: 'التسوية', icon: '💰', end: false, sections: ['money'] },
+  { to: '/messages', label: 'الرسائل', short: 'الرسائل', icon: '📣', end: false, sections: ['team'] },
+  { to: '/settings', label: 'الإعدادات', short: 'الإعدادات', icon: '⚙', end: false, sections: ['catalog', 'team'] },
 ];
 
 // أول حرفين من الاسم (Zidan Ahmed → ZA)
@@ -43,7 +43,7 @@ export default function Layout() {
   const [mini, setMini] = useState(() => localStorage.getItem('taskaya-admin-mini') === '1');
   useEffect(() => { localStorage.setItem('taskaya-admin-mini', mini ? '1' : '0'); }, [mini]);
   const ini = initials(admin);
-  const links = LINKS.filter((l) => can(l.section));
+  const links = LINKS.filter((l) => l.sections.some((s) => can(s)));
 
   return (
     <div className="shell">

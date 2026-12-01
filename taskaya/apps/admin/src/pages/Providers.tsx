@@ -51,8 +51,8 @@ export default function Providers() {
   return (
     <>
       <div className="sub-head">
-        <h1 className="page-title" style={{ margin: 0 }}>مقدمي الخدمة</h1>
-        {canEdit ? <button className="btn btn-primary" onClick={() => setAdding(true)}>+ مقدم خدمة جديد</button> : null}
+        <h1 className="page-title" style={{ margin: 0 }}>المغاسل</h1>
+        {canEdit ? <button className="btn btn-primary" onClick={() => setAdding(true)}>+ مغسلة جديدة</button> : null}
       </div>
 
       {tab !== 'services' ? (
@@ -81,7 +81,7 @@ export default function Providers() {
         <>
           {error ? <div className="alert">تعذّر التحميل: {(error as Error).message}</div> : null}
           {isLoading ? <Skeleton kind="cards" /> : null}
-          {!isLoading && shown.length === 0 ? <div className="card muted">مفيش مقدمي خدمة هنا</div> : null}
+          {!isLoading && shown.length === 0 ? <div className="card muted">مفيش مغاسل هنا</div> : null}
 
           <div className="pgrid">
             {shown.map((p) => (

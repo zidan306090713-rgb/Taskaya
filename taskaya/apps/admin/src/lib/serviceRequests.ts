@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 
-// طلبات الخدمات اللي مقدمي الخدمة ضافوها ومستنية مراجعة
+// طلبات الخدمات اللي المغاسل ضافوها ومستنية مراجعة
 export type PricingModel = 'fixed' | 'starting_from' | 'custom_quote';
 export type ServiceRequest = {
   id: string;
@@ -65,7 +65,7 @@ export async function reviewService(id: string, approve: boolean, note: string |
   if (!error) return;
   const m = error.message;
   if (m.includes('REASON_REQUIRED')) throw new Error('اكتب سبب الرفض');
-  if (m.includes('FORBIDDEN')) throw new Error('مش عندك صلاحية تعديل مقدمي الخدمة');
+  if (m.includes('FORBIDDEN')) throw new Error('مش عندك صلاحية تعديل المغاسل');
   if (m.includes('NOT_FOUND')) throw new Error('الطلب ده مبقاش موجود');
   throw new Error(m);
 }

@@ -5,8 +5,8 @@ import { Ico } from '../components/Ico';
 import { useAuth } from '../lib/auth';
 import { money } from '../lib/bookings';
 import {
-  addEntry, deleteRule, fetchOverview, fetchRules, fetchStatement, KIND_LABEL, LEDGER_LABEL, previewRate, rpcError,
-  saveRule, setProviderKind, toNum, type BalanceRow, type EntryKind, type Kind, type Rule,
+  addEntry, deleteRule, fetchOverview, fetchRules, fetchStatement, LEDGER_LABEL, previewRate, rpcError,
+  saveRule, toNum, type BalanceRow, type EntryKind, type Rule,
 } from '../lib/commission';
 
 const DAYS = [7, 30, 90];
@@ -48,7 +48,7 @@ export default function Commission() {
   return (
     <>
       <div className="sub-head">
-        <h1 className="page-title" style={{ margin: 0 }}>العمولات</h1>
+        <h1 className="page-title" style={{ margin: 0 }}>التسوية</h1>
         <div className="tabs cm-days">
           {DAYS.map((d) => (
             <button key={d} className={`tab${days === d ? ' on' : ''}`} onClick={() => setDays(d)}>{d} يوم</button>
@@ -60,33 +60,32 @@ export default function Commission() {
 
       <div className="cm-kpis">
         <Kpi icon="💰" label={`العمولة في آخر ${days} يوم`} value={money(data?.commission)}
-          sub={data ? `${data.bookings} حجز · إجمالي ${money(data.volume)}` : undefined} />
+          sub={data ? `${data.bookings} طلب · إجمالي ${money(data.volume)}` : undefined} />
         <Kpi icon="⏳" label="مديونيات لسه متدفعتش" value={money(data?.debt_total)} tone="red" />
         <Kpi icon="💵" label="مستحقات لازم تتحوّل" value={money(data?.owed_total)} tone="green" />
         <Kpi icon="✅" label={`اتسدد في آخر ${days} يوم`} value={money(data?.settled)} />
       </div>
 
       <div className="tabs">
-        <button className={`tab${tab === 'balances' ? ' on' : ''}`} onClick={() => setTab('balances')}>أرصدة مقدمي الخدمة</button>
+        <button className={`tab${tab === 'balances' ? ' on' : ''}`} onClick={() => setTab('balances')}>أرصدة المغاسل</button>
         <button className={`tab${tab === 'rules' ? ' on' : ''}`} onClick={() => setTab('rules')}>شرائح العمولة</button>
       </div>
 
       {tab === 'rules' ? <Rules /> : (
         <>
           <div className="toolbar">
-            <input className="inp search" placeholder="ابحث باسم مقدم الخدمة" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className="inp search" placeholder="ابحث باسم المغسلة" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           {isLoading ? <Skeleton kind="table" /> : null}
-          {!isLoading && shown.length === 0 ? <div className="card muted">مفيش مقدمي خدمة هنا</div> : null}
+          {!isLoading && shown.length === 0 ? <div className="card muted">مفيش مغاسل هنا</div> : null}
           {shown.length ? (
             <div className="card cm-scroll">
               <table className="cm-table">
-                <thead><tr><th>مقدم الخدمة</th><th>النوع</th><th>الرصيد</th><th>آخر حركة</th></tr></thead>
+                <thead><tr><th>المغسلة</th><th>الرصيد</th><th>آخر حركة</th></tr></thead>
                 <tbody>
                   {shown.map((p) => (
                     <tr key={p.id} className="cm-row" onClick={() => setOpenId(p.id)}>
                       <td><b>{p.name}</b></td>
-                      <td><span className="badge t-gray">{KIND_LABEL[p.kind]}</span></td>
                       <td><BalanceTag v={p.balance} /></td>
                       <td className="muted small">{fmtDate(p.last_at)}</td>
                     </tr>
@@ -102,8 +101,8 @@ export default function Commission() {
 }
 
 const MODES: { k: EntryKind; label: string; hint: string }[] = [
-  { k: 'settlement', label: 'تسجيل سداد', hint: 'مقدم الخدمة دفعلك من المديونية اللي عليه' },
-  { k: 'payout', label: 'تسجيل تحويل', hint: 'إنت حوّلت لمقدم الخدمة من مستحقاته' },
+  { k: 'settlement', label: 'تسجيل سداد', hint: 'المغسلة دفعتلك من المديونية اللي عليها' },
+  { k: 'payout', label: 'تسجيل تحويل', hint: 'إنت حوّلت للمغسلة من مستحقاتها' },
   { k: 'adjustment', label: 'تسوية يدوية', hint: 'تصحيح الرصيد بالزيادة أو النقص' },
 ];
 
@@ -111,7 +110,6 @@ function Statement({ p, onBack }: { p: BalanceRow; onBack: () => void }) {
   const qc = useQueryClient();
   const { can } = useAuth();
   const canMoney = can('money', true);
-  const canKind = can('providers', true);
   const { data, isLoading, error } = useQuery({ queryKey: ['statement', p.id], queryFn: () => fetchStatement(p.id) });
   const balance = data ? (data[0]?.balance ?? 0) : p.balance;
   const [mode, setMode] = useState<EntryKind>('settlement');
@@ -134,11 +132,6 @@ function Statement({ p, onBack }: { p: BalanceRow; onBack: () => void }) {
     onSuccess: () => { setAmount(''); setNote(''); setErr(''); setMsg('اتسجلت الحركة'); refresh(); },
     onError: (e) => { setMsg(''); setErr(rpcError(e)); },
   });
-  const kindM = useMutation({
-    mutationFn: (k: Kind) => setProviderKind(p.id, k),
-    onSuccess: refresh,
-    onError: (e) => setErr(rpcError(e)),
-  });
 
   const quick = mode === 'settlement' && balance > 0 ? balance : mode === 'payout' && balance < 0 ? -balance : null;
   const cur = MODES.find((m) => m.k === mode) ?? MODES[0];
@@ -149,21 +142,6 @@ function Statement({ p, onBack }: { p: BalanceRow; onBack: () => void }) {
         <button className="btn btn-neutral" onClick={onBack}>→ رجوع</button>
         <h1 className="page-title">{p.name}</h1>
         <BalanceTag v={balance} />
-      </div>
-
-      <div className="card cm-form">
-        <div className="cm-form-row">
-          <b>النوع:</b>
-          <div className="tabs cm-days">
-            {(['individual', 'company'] as Kind[]).map((k) => (
-              <button key={k} className={`tab${p.kind === k ? ' on' : ''}`} disabled={!canKind || kindM.isPending}
-                onClick={() => { if (p.kind !== k) kindM.mutate(k); }}>
-                {KIND_LABEL[k]}
-              </button>
-            ))}
-          </div>
-          <span className="muted small">النوع بيحدد شريحة العمولة للحجوزات الجاية</span>
-        </div>
       </div>
 
       {canMoney ? (
@@ -211,7 +189,7 @@ function Statement({ p, onBack }: { p: BalanceRow; onBack: () => void }) {
                   <td>
                     <div>{LEDGER_LABEL[r.kind]}</div>
                     <div className="muted small">
-                      {r.booking_number ? `حجز #${r.booking_number}` : ''}
+                      {r.booking_number ? `طلب #${r.booking_number}` : ''}
                       {r.price != null ? ` · ${money(r.price)}` : ''}
                       {r.rate != null && r.kind === 'commission' ? ` · ${r.rate}%` : ''}
                       {r.note ? ` · ${r.note}` : ''}
@@ -223,82 +201,56 @@ function Statement({ p, onBack }: { p: BalanceRow; onBack: () => void }) {
               ))}
             </tbody>
           </table>
-          <div className="muted small cm-legend">+ بالأحمر = بيزوّد اللي على مقدم الخدمة · − بالأخضر = بيقلّله</div>
+          <div className="muted small cm-legend">+ بالأحمر = بيزوّد اللي على المغسلة · − بالأخضر = بيقلّله</div>
         </div>
       ) : null}
     </>
   );
 }
 
-const GROUPS: { k: Kind | null; title: string; hint: string }[] = [
-  { k: 'individual', title: 'الأفراد', hint: 'مقدمي الخدمة الأفراد' },
-  { k: 'company', title: 'المؤسسات', hint: 'مقدمي الخدمة من نوع شركة' },
-  { k: null, title: 'القاعدة العامة', hint: 'بتتطبق على أي نوع مالوش شرايح' },
-];
-
+// عمولة المغاسل: قايمة واحدة بس — كل سطر = "الطلبات اللي سعرها من X ج فأكتر ← نسبة Y%"
 function Rules() {
   const qc = useQueryClient();
   const canEdit = useAuth().can('money', true);
   const { data, isLoading, error } = useQuery({ queryKey: ['commission-rules'], queryFn: fetchRules });
   const [tryPrice, setTryPrice] = useState('500');
-  const general = (data ?? []).filter((r) => !r.provider_id && !r.category_id);
-  const special = (data?.length ?? 0) - general.length;
+  const rows = (data ?? []).filter((r) => r.is_active && !r.provider_id && !r.category_id && r.provider_kind === null);
   const reload = () => void qc.invalidateQueries({ queryKey: ['commission-rules'] });
   const price = toNum(tryPrice) || 0;
+  const hit = previewRate(rows, price);
+  const rate = hit?.rate_percent ?? 0;
 
   return (
     <>
       <p className="note">
-        النسبة بتتحدد لما الحجز يخلص: بنشوف نوع مقدم الخدمة، وبناخد أعلى شريحة سعر الحجز وصلها.
-        لو نوعه مالوش شرايح بتتطبق القاعدة العامة. أي تغيير بيأثر على الحجوزات اللي هتخلص بعد كده بس.
+        العمولة بتتحسب مرة واحدة لما العميل يوافق على السعر، وبتتثبت على الطلب. الطلب بياخد نسبة آخر سطر سعره وصله.
+        أي تعديل هنا بيأثر على الطلبات الجاية بس.
       </p>
       {error ? <div className="alert">تعذّر التحميل: {rpcError(error)}</div> : null}
       {isLoading ? <Skeleton kind="table" /> : null}
       {data ? (
-        <div className="cm-rules">
-          {GROUPS.map((g) => {
-            const rows = general.filter((r) => r.provider_kind === g.k);
-            return (
-              <div key={g.k ?? 'all'} className="card">
-                <h3 className="cm-title">{g.title}</h3>
-                <div className="muted small">{g.hint}</div>
-                {rows.map((r) => (
-                  <RuleRow key={r.id} r={r} kind={g.k} canEdit={canEdit} onDone={reload} last={g.k === null && rows.length === 1} />
-                ))}
-                {rows.length === 0 ? (
-                  <div className="muted small cm-empty">
-                    {g.k === null ? 'مفيش قاعدة عامة — النسبة هتبقى 0%' : 'مفيش شرايح — بتتطبق القاعدة العامة'}
-                  </div>
-                ) : null}
-                {canEdit ? <RuleRow kind={g.k} canEdit onDone={reload} /> : null}
-              </div>
-            );
-          })}
+        <div className="card cm-one">
+          <h3 className="cm-title"><Ico e="🧺" /> عمولة المغاسل</h3>
+          {rows.length === 0 ? <div className="muted small cm-empty">مفيش نسبة — العمولة هتبقى 0%</div> : null}
+          {rows.map((r, i) => (
+            <RuleRow key={r.id} r={r} canEdit={canEdit} onDone={reload} first={i === 0} />
+          ))}
+          {canEdit ? <RuleRow canEdit onDone={reload} /> : null}
         </div>
       ) : null}
       {data ? (
         <div className="card cm-try">
-          <b><Ico e="🔍" /> جرّب سعر:</b>
+          <b><Ico e="🔍" /> جرّب سعر طلب:</b>
           <input className="inp cm-num" inputMode="decimal" value={tryPrice} onChange={(e) => setTryPrice(e.target.value)} />
           <span className="muted small">ج</span>
-          {(['individual', 'company'] as Kind[]).map((k) => {
-            const rate = previewRate(general, k, price)?.rate_percent ?? 0;
-            return (
-              <span key={k} className="badge t-gray">
-                {KIND_LABEL[k]}: {rate}% = {money(Math.round(price * rate) / 100)}
-              </span>
-            );
-          })}
+          <span className="badge t-blue">العمولة: {rate}% = {money(Math.round(price * rate) / 100)}</span>
         </div>
-      ) : null}
-      {special > 0 ? (
-        <p className="muted small">فيه {special} قاعدة خاصة بمقدم خدمة أو قسم معين، ودي ليها الأولوية على الشرايح دي.</p>
       ) : null}
     </>
   );
 }
 
-function RuleRow({ r, kind, canEdit, onDone, last }: { r?: Rule; kind: Kind | null; canEdit: boolean; onDone: () => void; last?: boolean }) {
+function RuleRow({ r, canEdit, onDone, first }: { r?: Rule; canEdit: boolean; onDone: () => void; first?: boolean }) {
   const [min, setMin] = useState(r ? String(r.min_price) : '');
   const [rate, setRate] = useState(r ? String(r.rate_percent) : '');
   const [err, setErr] = useState('');
@@ -309,7 +261,7 @@ function RuleRow({ r, kind, canEdit, onDone, last }: { r?: Rule; kind: Kind | nu
       const m = toNum(min || '0');
       const t = toNum(rate);
       if (!(m >= 0) || !rate.trim() || !(t >= 0 && t <= 100)) throw new Error('BAD_RULE');
-      return saveRule({ id: r?.id, provider_kind: kind, min_price: m, rate_percent: t });
+      return saveRule({ id: r?.id, provider_kind: null, min_price: m, rate_percent: t });
     },
     onSuccess: () => { if (!r) { setMin(''); setRate(''); } setErr(''); onDone(); },
     onError: (e) => setErr(rpcError(e)),
@@ -322,9 +274,9 @@ function RuleRow({ r, kind, canEdit, onDone, last }: { r?: Rule; kind: Kind | nu
 
   return (
     <div className={`cm-rule${r ? '' : ' cm-new'}`}>
-      <span className="muted small">{r ? 'من' : 'شريحة جديدة: من'}</span>
-      <input className="inp cm-num" inputMode="decimal" placeholder="0" value={min} disabled={!canEdit} onChange={(e) => setMin(e.target.value)} />
-      <span className="muted small">ج ←</span>
+      <span className="muted small">{r ? 'الطلبات اللي سعرها من' : 'نسبة جديدة: من'}</span>
+      <input className="inp cm-num" inputMode="decimal" placeholder="1000" value={min} disabled={!canEdit} onChange={(e) => setMin(e.target.value)} />
+      <span className="muted small">ج فأكتر ←</span>
       <input className="inp cm-num" inputMode="decimal" placeholder="10" value={rate} disabled={!canEdit} onChange={(e) => setRate(e.target.value)} />
       <span className="muted small">%</span>
       {canEdit && dirty ? (
@@ -332,9 +284,9 @@ function RuleRow({ r, kind, canEdit, onDone, last }: { r?: Rule; kind: Kind | nu
           {r ? 'حفظ' : 'إضافة'}
         </button>
       ) : null}
-      {canEdit && r && !last ? (
-        <button className="icon-btn" title="حذف" disabled={del.isPending}
-          onClick={() => { if (window.confirm('تمسح الشريحة دي؟')) del.mutate(); }}>
+      {canEdit && r && !first ? (
+        <button className="icon-btn cm-del" title="حذف" disabled={del.isPending}
+          onClick={() => { if (window.confirm('تمسح النسبة دي؟')) del.mutate(); }}>
           <Ico e="🗑" />
         </button>
       ) : null}

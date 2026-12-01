@@ -10,8 +10,8 @@ import { fetchTeam, type Member } from '../lib/team';
 const SECTIONS = [
   { k: 'home', icon: '🏠', label: 'الرئيسية' },
   { k: 'money', icon: '💰', label: 'الإيرادات' },
-  { k: 'bookings', icon: '📋', label: 'الحجوزات' },
-  { k: 'providers', icon: '🏢', label: 'المقدمين' },
+  { k: 'bookings', icon: '📋', label: 'الطلبات' },
+  { k: 'providers', icon: '🧺', label: 'المغاسل' },
   { k: 'catalog', icon: '🧰', label: 'الأقسام' },
   { k: 'team', icon: '👥', label: 'الفريق' },
 ] as const;

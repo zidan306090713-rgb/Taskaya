@@ -37,12 +37,12 @@ export default function Bookings() {
 
   return (
     <>
-      <h1 className="page-title">الحجوزات</h1>
+      <h1 className="page-title">الطلبات</h1>
 
       <div className="toolbar">
         <input
           className="inp search"
-          placeholder="ابحث برقم الحجز، اسم العميل، الموبايل أو مقدم الخدمة"
+          placeholder="ابحث برقم الطلب، اسم العميل، الموبايل أو المغسلة"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -59,7 +59,7 @@ export default function Bookings() {
         ))}
       </div>
 
-      {error ? <div className="alert">تعذّر تحميل الحجوزات: {(error as Error).message}</div> : null}
+      {error ? <div className="alert">تعذّر تحميل الطلبات: {(error as Error).message}</div> : null}
 
       <div className="table-wrap">
         <table className="tbl">
@@ -68,7 +68,7 @@ export default function Bookings() {
               <th>#</th>
               <th>العميل</th>
               <th>الخدمة</th>
-              <th>مقدم الخدمة</th>
+              <th>المغسلة</th>
               <th>الميعاد</th>
               <th>السعر</th>
               <th>الحالة</th>
@@ -78,7 +78,7 @@ export default function Bookings() {
             {isLoading ? (
               <tr><td colSpan={7} className="empty">جاري التحميل…</td></tr>
             ) : shown.length === 0 ? (
-              <tr><td colSpan={7} className="empty">مفيش حجوزات هنا</td></tr>
+              <tr><td colSpan={7} className="empty">مفيش طلبات هنا</td></tr>
             ) : (
               shown.map((b) => (
                 <tr key={b.id} onClick={() => setOpenId(b.id)}>

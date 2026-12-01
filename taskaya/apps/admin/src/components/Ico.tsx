@@ -4,7 +4,7 @@ import {
   ClipboardList, Clock, Construction, Crown, Dices, Droplets, Eye, FileText, Hammer, Hourglass, House,
   Image as ImageIcon, ImagePlus, KeyRound, Layers, LayoutGrid, Leaf, Lock, LogOut, MapPin, Megaphone, MessageSquare, Moon,
   Package, Paintbrush, Palette, Pencil, Phone, Plus, Search, Shirt, Smartphone, Snowflake, Sparkles, Star, Trash2,
-  TrendingUp, TriangleAlert, User, Users, Wallet, Wrench, X, Zap,
+  Settings, TrendingUp, TriangleAlert, Truck, User, Users, Wallet, WashingMachine, Wrench, X, Zap,
 } from 'lucide-react';
 
 // كل إيموجي قديم → أيقونة خطية بسيطة بنفس المعنى (بتاخد لون النص اللي حواليها)
@@ -19,6 +19,8 @@ const MAP: Record<string, LucideIcon> = {
   // أيقونات الأقسام (lib/catalog.ts)
   '💧': Droplets, '✨': Sparkles, '❄': Snowflake, '🔨': Hammer, '🖌': Paintbrush, '🌿': Leaf, '🐞': Bug,
   '🚗': Car, '👕': Shirt, '📦': Package, '🔲': LayoutGrid,
+  // المغاسل
+  '🧺': WashingMachine, '⚙': Settings, '🚚': Truck,
 };
 
 export function Ico({ e, size = '1.15em', className = '' }: { e: string | null | undefined; size?: number | string; className?: string }) {

@@ -12,8 +12,7 @@ const Bookings = lazy(() => import('./pages/Bookings'));
 const Providers = lazy(() => import('./pages/Providers'));
 const Commission = lazy(() => import('./pages/Commission'));
 const Messages = lazy(() => import('./pages/Messages'));
-const Catalog = lazy(() => import('./pages/Catalog'));
-const Team = lazy(() => import('./pages/Team'));
+const Settings = lazy(() => import('./pages/Settings'));
 
 function RequireAdmin({ children }: { children: ReactNode }) {
   const { loading, admin } = useAuth();
@@ -47,8 +46,9 @@ export default function App() {
         <Route path="providers" element={<Guard section="providers"><Providers /></Guard>} />
         <Route path="commission" element={<Guard section="money"><Commission /></Guard>} />
         <Route path="messages" element={<Guard section="team"><Messages /></Guard>} />
-        <Route path="catalog" element={<Guard section="catalog"><Catalog /></Guard>} />
-        <Route path="team" element={<Guard section="team"><Team /></Guard>} />
+        <Route path="settings" element={<Suspense fallback={<Skeleton kind="page" />}><Settings /></Suspense>} />
+        <Route path="catalog" element={<Navigate to="/settings?tab=catalog" replace />} />
+        <Route path="team" element={<Navigate to="/settings?tab=team" replace />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

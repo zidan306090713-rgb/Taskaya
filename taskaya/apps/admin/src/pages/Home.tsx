@@ -161,9 +161,9 @@ export default function Home() {
   const nav = useNavigate();
   const [days, setDays] = useState<7 | 30>(7);
   const [openId, setOpenId] = useState<string | null>(null);
-  // المفتاح بيبدأ بـ 'stats' عشان أي تعديل في حجز يحدّث الرئيسية لوحده
+  // المفتاح بيبدأ بـ 'stats' عشان أي تعديل في طلب يحدّث الرئيسية لوحده
   const { data, isLoading, error } = useQuery({ queryKey: ['stats', days], queryFn: () => fetchDashboard(days) });
-  // الحجز بيتجاب لوحده لما تدوس عليه (بدل تحميل 500 حجز)
+  // الطلب بيتجاب لوحده لما تدوس عليه (بدل تحميل 500 طلب)
 
   const first = (admin?.full_name ?? '').trim().split(/\s+/)[0] || '';
   const s = data?.series ?? [];
@@ -235,7 +235,7 @@ export default function Home() {
       <div className="dash-grid">
         <section className="panel">
           <div className="panel-head">
-            <h3><Ico e="📈" /> الحجوزات</h3>
+            <h3><Ico e="📈" /> الطلبات</h3>
             <div className="legend">
               <span><i className="lg a" /> جديدة {c ? `(${nf.format(c.created)})` : ''}</span>
               <span><i className="lg b" /> تمت</span>
@@ -258,7 +258,7 @@ export default function Home() {
             <div className="all-good">
               <span><Ico e="🎉" /></span>
               <b>كله تمام</b>
-              <span className="muted small">مفيش حجوزات مستنياك</span>
+              <span className="muted small">مفيش طلبات مستنياك</span>
             </div>
           ) : (
             <div className="mini-list">
@@ -280,16 +280,16 @@ export default function Home() {
 
       <div className="dash-row3">
         <section className="panel">
-          <div className="panel-head"><h3><Ico e="🏆" /> أكتر مقدمي الخدمة</h3></div>
-          <Rank items={data?.top_providers ?? []} empty="مفيش حجوزات في الفترة دي" />
+          <div className="panel-head"><h3><Ico e="🏆" /> أكتر المغاسل</h3></div>
+          <Rank items={data?.top_providers ?? []} empty="مفيش طلبات في الفترة دي" />
         </section>
         <section className="panel">
           <div className="panel-head"><h3><Ico e="🧰" /> أكتر الخدمات طلبًا</h3></div>
-          <Rank items={data?.top_services ?? []} empty="مفيش حجوزات في الفترة دي" />
+          <Rank items={data?.top_services ?? []} empty="مفيش طلبات في الفترة دي" />
         </section>
         <section className="panel">
           <div className="panel-head">
-            <h3><Ico e="🕒" /> آخر الحجوزات</h3>
+            <h3><Ico e="🕒" /> آخر الطلبات</h3>
             <button className="mini" onClick={() => nav('/bookings?tab=all')}>الكل</button>
           </div>
           <div className="mini-list">

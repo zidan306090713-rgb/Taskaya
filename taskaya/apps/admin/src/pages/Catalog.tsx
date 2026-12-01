@@ -32,7 +32,7 @@ const TITLE: Record<Kind, string> = { cat: 'قسم رئيسي', sub: 'قسم ف�
 const DELETE_HINT: Record<Kind, string> = {
   cat: 'هيتحذف القسم بكل أقسامه الفرعية وخدماته — بشرط محدش يكون بيستخدم أي خدمة منهم.',
   sub: 'هيتحذف القسم الفرعي والخدمات اللي جواه — بشرط محدش يكون بيستخدمها.',
-  svc: 'هتتحذف الخدمة. لو عليها حجوزات أو مقدمي خدمة مش هتتحذف.',
+  svc: 'هتتحذف الخدمة. لو عليها طلبات أو مغاسل مش هتتحذف.',
 };
 
 type Editing = { kind: Kind; id: string | null; parent?: Record<string, string>; values: Record<string, string> };

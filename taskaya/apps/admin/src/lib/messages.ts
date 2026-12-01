@@ -4,14 +4,14 @@ export type Audience = 'all' | 'customers' | 'providers' | 'companies' | 'people
 export const AUDIENCES: { k: Audience; label: string }[] = [
   { k: 'all', label: 'الكل' },
   { k: 'customers', label: 'العملاء' },
-  { k: 'providers', label: 'مقدمي الخدمة' },
+  { k: 'providers', label: 'المغاسل' },
   { k: 'companies', label: 'المؤسسات' },
   { k: 'people', label: 'أشخاص محددين' },
 ];
 export const AUD_LABEL: Record<Audience, string> = Object.fromEntries(AUDIENCES.map((a) => [a.k, a.label])) as Record<Audience, string>;
 
 export type Person = { id: string; full_name: string | null; phone: string | null; role: 'customer' | 'provider' };
-export const ROLE_LABEL: Record<Person['role'], string> = { customer: 'عميل', provider: 'مقدم خدمة' };
+export const ROLE_LABEL: Record<Person['role'], string> = { customer: 'عميل', provider: 'مغسلة' };
 
 export type Broadcast = { id: string; title: string; body: string; audience: Audience; sent_count: number; created_at: string };
 

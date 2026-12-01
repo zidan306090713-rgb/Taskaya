@@ -5,8 +5,8 @@ import { NO_PERMS, type Level, type Perms } from '../lib/auth';
 import { genPassword, staffAction, type Member } from '../lib/team';
 
 const LEVEL_SECTIONS = [
-  { k: 'bookings', icon: '📋', label: 'الحجوزات' },
-  { k: 'providers', icon: '🏢', label: 'مقدمي الخدمة' },
+  { k: 'bookings', icon: '📋', label: 'الطلبات' },
+  { k: 'providers', icon: '🧺', label: 'المغاسل' },
   { k: 'catalog', icon: '🧰', label: 'الأقسام والخدمات' },
 ] as const;
 const LEVELS: { v: Level; label: string }[] = [
@@ -78,7 +78,7 @@ export default function MemberModal({ member, onClose }: { member: Member | null
       refresh();
       if (r?.deactivated) {
         setConfirmDel(false);
-        setInfo('العضو ده عدّل حجوزات قبل كده، فاتوقف بدل ما يتحذف عشان سجل الحجوزات يفضل كامل.');
+        setInfo('العضو ده عدّل طلبات قبل كده، فاتوقف بدل ما يتحذف عشان سجل الطلبات يفضل كامل.');
       } else onClose();
     },
     onError,
@@ -155,7 +155,7 @@ export default function MemberModal({ member, onClose }: { member: Member | null
               <section className="section">
                 <h3>الصلاحيات</h3>
                 <label className="flag">
-                  <div><b><Ico e="🏠" /> الرئيسية</b><div className="muted small">الأرقام والرسم وآخر الحجوزات</div></div>
+                  <div><b><Ico e="🏠" /> الرئيسية</b><div className="muted small">الأرقام والرسم وآخر الطلبات</div></div>
                   <input type="checkbox" className="switch" checked={perms.home} onChange={(e) => setPerms({ ...perms, home: e.target.checked })} />
                 </label>
                 <label className="flag">
@@ -210,7 +210,7 @@ export default function MemberModal({ member, onClose }: { member: Member | null
                   {confirmDel ? (
                     <div className="del-confirm mt">
                       <b>متأكد إنك عايز تحذف العضو ده؟</b>
-                      <div className="muted small">لو كان عدّل حجوزات قبل كده، هيتوقف بدل ما يتحذف عشان السجل يفضل كامل.</div>
+                      <div className="muted small">لو كان عدّل طلبات قبل كده، هيتوقف بدل ما يتحذف عشان السجل يفضل كامل.</div>
                       <div className="actions">
                         <button className="btn btn-neutral" disabled={busy} onClick={() => setConfirmDel(false)}>رجوع</button>
                         <button className="btn btn-danger" disabled={busy} onClick={() => del.mutate()}>{del.isPending ? '…' : 'تأكيد الحذف'}</button>

@@ -60,13 +60,17 @@ export default function Login() {
       </section>
 
       <section className="login-side">
-        {/* موبايل: هيدر أزرق متدرّج فيه اللوجو، والكارت راكب عليه */}
+        {/* موبايل: نفس AuthHero + GlowBg بتوع التطبيق بالظبط، والكارت راكب على الهيدر */}
+        <span className="lg-blob b1" aria-hidden="true" />
+        <span className="lg-blob b2" aria-hidden="true" />
+        <span className="lg-blob b3" aria-hidden="true" />
         <header className="login-hero" aria-hidden="true">
           <span className="lh-glow g1" />
           <span className="lh-glow g2" />
-          <span className="lh-logo"><OrbitLogo size={66} /></span>
+          <span className="lh-sheen" />
+          <span className="lh-ring"><span className="lh-logo"><OrbitLogo size={70} /></span></span>
           <div className="lh-name">TASKAYA</div>
-          <p className="lh-tag">بوابة المغاسل · شغلك يمشي أسرع</p>
+          <p className="lh-tag">سجادك يرجعلك نضيف. من غير ما تتحرك.</p>
         </header>
         {DOTS.map((d, i) => (
           <span key={i} className="login-dot" style={{ top: d.top, left: d.left, right: d.right, width: d.s, height: d.s }} />
@@ -79,14 +83,9 @@ export default function Login() {
               <p className="muted">ادخل برقم موبايل المغسلة وكلمة السر اللي اتبعتتلك</p>
             </div>
 
-            {error ? <div className="alert"><Ico e="⚠" />{error}</div> : null}
-            {!error && denied && !busy ? (
-              <div className="alert"><Ico e="⚠" />الحساب ده مش حساب مغسلة. البوابة دي للمغاسل بس.</div>
-            ) : null}
-
             <label className="lfield">
               <Ico e="📞" className="lf-ico" />
-              <input type="tel" inputMode="tel" autoComplete="username" placeholder="رقم الموبايل" aria-label="رقم الموبايل" value={phone} onChange={(e) => setPhone(e.target.value)} autoFocus />
+              <input type="tel" inputMode="tel" autoComplete="username" placeholder="رقم الموبايل" aria-label="رقم الموبايل" value={phone} onChange={(e) => setPhone(e.target.value)} />
             </label>
             <label className="lfield">
               <Ico e="🔒" className="lf-ico" />
@@ -96,10 +95,14 @@ export default function Login() {
               </button>
             </label>
 
+            {error ? <div className="alert"><Ico e="⚠" />{error}</div> : null}
+            {!error && denied && !busy ? (
+              <div className="alert"><Ico e="⚠" />الحساب ده مش حساب مغسلة. البوابة دي للمغاسل بس.</div>
+            ) : null}
+
+            {/* زي التطبيق: الكلام وبعده سهم لليمين (الصف LTR) */}
             <button className="login-cta" disabled={busy}>
-              {busy ? <Ico e="⌛" className="spin" /> : null}
-              <span>{busy ? 'جاري الدخول…' : 'تسجيل الدخول'}</span>
-              {busy ? null : <Ico e="←" />}
+              {busy ? <Ico e="⌛" className="spin" /> : <span className="cta-row"><span>تسجيل الدخول</span><Ico e="→" /></span>}
             </button>
           </form>
 

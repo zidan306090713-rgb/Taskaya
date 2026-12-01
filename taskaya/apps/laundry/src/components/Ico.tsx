@@ -4,7 +4,7 @@ import {
   Hourglass, Image as ImageIcon, Inbox, Info, LoaderCircle, LogOut, MapPin, Moon, PackageCheck, Pencil, Phone, Receipt,
   RefreshCw, Save, Send, ShieldCheck, Sparkles, Star, Store, Sun, Tag, TriangleAlert, Truck, User, Wallet, WashingMachine, X,
   ArrowLeftRight, Map as MapIcon, Upload, Ruler, LayoutDashboard, Search, SquareKanban, List, ChevronLeft, Calculator,
-  Bell, TrendingUp, Copy, MessageCircle, Power, Zap, ArrowLeft, Check, Keyboard, Smartphone, Lock, Eye, EyeOff,
+  Bell, TrendingUp, Copy, MessageCircle, Power, Zap, ArrowLeft, Check, Keyboard, Smartphone, Lock, Eye, EyeOff, ArrowRight,
 } from 'lucide-react';
 
 // نفس طريقة لوحة الأدمن: إيموجي → أيقونة خطية بسيطة (بتاخد لون النص اللي حواليها)
@@ -17,7 +17,7 @@ const MAP: Record<string, LucideIcon> = {
   '⌛': LoaderCircle, '🗺': MapIcon, '📤': Upload, '📏': Ruler, '🏠': LayoutDashboard, '🔍': Search, '🗂': SquareKanban,
   '☰': List, '‹': ChevronLeft, '🧮': Calculator, '🔔': Bell, '📈': TrendingUp, '📄': Copy, '💬': MessageCircle, '⏻': Power,
   '⚡': Zap, '←': ArrowLeft, '✓': Check, '⌨': Keyboard, '📱': Smartphone,
-  '🔒': Lock, '👁': Eye, '🙈': EyeOff,
+  '🔒': Lock, '👁': Eye, '🙈': EyeOff, '→': ArrowRight,
 };
 
 export function Ico({ e, size = '1.15em', className = '' }: { e: string; size?: number | string; className?: string }) {

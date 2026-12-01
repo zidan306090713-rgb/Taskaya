@@ -8,14 +8,25 @@ import { AuthProvider } from '@/providers/AuthProvider';
 import { ThemeRevealProvider } from '@/components/ThemeReveal';
 import { AppThemeProvider, useTheme } from '@/providers/ThemeProvider';
 import { initLang, isRTL, onLangChange } from '@/i18n';
+import { IntroSplash } from '@/components/IntroSplash';
+import { loadOnboarded, useOnboarded } from '@/lib/onboarding';
 
 function Blank() {
   const { c } = useTheme();
   return <View style={{ flex: 1, backgroundColor: c.background }} />;
 }
 
+let booted = false;
+
 function Shell() {
   const { c } = useTheme();
+  const onboarded = useOnboarded();
+  // مرة واحدة بس في كل فتحة (Shell بيتبني من جديد لما اللغة تتغير)
+  const [boot, setBoot] = useState(() => {
+    const first = !booted;
+    booted = true;
+    return first;
+  });
   const navTheme = useMemo(
     () => ({
       ...DefaultTheme,
@@ -42,6 +53,8 @@ function Shell() {
           </AuthProvider>
         </ThemeProvider>
       </View>
+      {/* شاشة الفتح: كل مرة بعد أول مرة (أول مرة الانترو بيعرضها بالأنيميشن الكامل) */}
+      {boot && onboarded ? <IntroSplash quick onDone={() => setBoot(false)} /> : null}
     </View>
   );
 }
@@ -52,7 +65,8 @@ export default function RootLayout() {
   const [langKey, setLangKey] = useState(0);
   useEffect(() => onLangChange(() => setLangKey((k) => k + 1)), []);
   useEffect(() => {
-    initLang().finally(() => setLangReady(true));
+    // loadOnboarded هنا عشان شاشة الفتح تعرف على طول (من غير ما الأب يبان لحظة)
+    Promise.all([initLang(), loadOnboarded()]).finally(() => setLangReady(true));
   }, []);
   const [loaded] = useFonts({ Cairo_400Regular, Cairo_600SemiBold, Cairo_700Bold });
   return (

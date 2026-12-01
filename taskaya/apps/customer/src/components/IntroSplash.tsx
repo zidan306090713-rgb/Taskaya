@@ -16,6 +16,7 @@ const ND = Platform.OS !== 'web';
 const ANDROID = Platform.OS === 'android';
 const LETTERS = 'TASKAYA'.split('');
 const LEAVE_AT = 3400;
+const QUICK_LEAVE = 1600;
 const LTR = Platform.OS === 'web' ? ({ writingDirection: 'ltr' } as object) : { direction: 'ltr' as const };
 
 // ===== رياضة المدار (نفس اللوجو) =====
@@ -94,15 +95,20 @@ function DrawLogo({ start, size, c }: { start: number; size: number; c: Palette 
   );
 }
 
-export function IntroSplash({ onDone }: { onDone: () => void }) {
+/**
+ * quick = شاشة الفتح العادية (كل مرة بعد أول مرة): بتظهر على آخر شكل على طول
+ * (اللوجو مترسوم وعلامة الصح بتلف)، تفضل QUICK_LEAVE وبعدين تطلع لفوق.
+ */
+export function IntroSplash({ onDone, quick = false }: { onDone: () => void; quick?: boolean }) {
   const { c } = useTheme();
   const { height: h } = useWindowDimensions();
-  // eslint-disable-next-line react-hooks/purity -- start time is captured once on mount
-  const start = useRef(Date.now() - 900).current;
-  const [ring] = useState(() => new Animated.Value(0));
-  const [letters] = useState(() => LETTERS.map(() => new Animated.Value(0)));
-  const [tag] = useState(() => new Animated.Value(0));
-  const [city] = useState(() => new Animated.Value(0));
+  // وقت البداية بيتسجل مرة واحدة أول ما الشاشة تظهر
+  const [start] = useState(() => Date.now() - (quick ? 3000 : 900));
+  const v0 = quick ? 1 : 0;
+  const [ring] = useState(() => new Animated.Value(v0));
+  const [letters] = useState(() => LETTERS.map(() => new Animated.Value(v0)));
+  const [tag] = useState(() => new Animated.Value(v0));
+  const [city] = useState(() => new Animated.Value(v0));
   const [out] = useState(() => new Animated.Value(0));
   const cb = useRef(onDone);
   useEffect(() => {
@@ -119,6 +125,10 @@ export function IntroSplash({ onDone }: { onDone: () => void }) {
   }, [out]);
 
   useEffect(() => {
+    if (quick) {
+      const timer = setTimeout(leave, QUICK_LEAVE);
+      return () => clearTimeout(timer);
+    }
     main.current = Animated.parallel([
       Animated.spring(ring, { toValue: 1, friction: 6, tension: 55, useNativeDriver: ND }),
       ...letters.map((v, i) => Animated.spring(v, { toValue: 1, delay: 1350 + i * 70, friction: 7, tension: 70, useNativeDriver: ND })),
@@ -131,7 +141,7 @@ export function IntroSplash({ onDone }: { onDone: () => void }) {
       clearTimeout(timer);
       main.current?.stop();
     };
-  }, [ring, letters, tag, city, leave]);
+  }, [ring, letters, tag, city, leave, quick]);
 
   return (
     <Animated.View style={[styles.root, { transform: [{ translateY: out.interpolate({ inputRange: [0, 1], outputRange: [0, -h] }) }] }]}>

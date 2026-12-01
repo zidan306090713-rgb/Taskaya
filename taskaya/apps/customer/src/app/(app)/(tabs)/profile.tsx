@@ -6,7 +6,7 @@ import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ComponentProps, ReactNode, useCallback, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleProp, StyleSheet, Switch, Text, View, ViewStyle } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Switch, Text, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AvatarViewer } from '@/components/AvatarViewer';
 import { Avatar, EditProfileSheet } from '@/components/EditProfileSheet';
@@ -124,7 +124,7 @@ export default function Profile() {
             {addrOpen ? <AddressesSheet onClose={() => setAddrOpen(false)} /> : null}
             <Row icon="language-outline" tint={['rgba(15,118,110,0.12)', '#0F766E']} label={tr('اللغة', 'Language')} value={lang === 'ar' ? 'العربية' : 'English'} onPress={() => setLangOpen(true)} />
             <Row icon="location-outline" tint={['rgba(31,91,255,0.12)', '#1F5BFF']} label={tr('عناويني', 'My addresses')} onPress={() => setAddrOpen(true)} />
-            <Row icon="headset-outline" tint={['rgba(219,39,119,0.12)', '#DB2777']} label={tr('الدعم الفني', 'Support')} value={tr('قريبًا', 'Soon')} />
+            <Row icon="logo-whatsapp" tint={['rgba(37,211,102,0.14)', '#25D366']} label={tr('الدعم الفني', 'Support')} value={tr('واتساب', 'WhatsApp')} onPress={() => Linking.openURL('https://wa.me/201550769159?text=' + encodeURIComponent(tr('السلام عليكم، محتاج مساعدة في تطبيق TASKAYA', 'Hi, I need help with the TASKAYA app')))} />
             <View
               onTouchStart={(e) => {
                 touch.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };

@@ -246,6 +246,12 @@ export function OrderPanel({ o, initialMode = null, onClose, onDone }: { o: Orde
             {o.price != null ? money(o.price) : 'لسه مفيش عرض'}
             {o.quoteNote ? <small className="muted"> — «{o.quoteNote}»</small> : null}
           </Row>
+          {o.discount > 0 && o.price != null ? (
+            <>
+              <Row e="🎟" label="كوبون العميل">− {money(o.discount)}</Row>
+              <Row e="💵" label="هتحصّل من العميل"><b>{money(Math.max(o.price - o.discount, 0))}</b></Row>
+            </>
+          ) : null}
           {/* العمولة بتتثبت من السيرفر أول ما الطلب يتقبل — بنعرضها زي ما هي، مابنحسبهاش */}
           {o.commission != null && !cancelled ? <Row e="🧾" label="عمولة تاسكاية">{money(o.commission)}</Row> : null}
         </div>

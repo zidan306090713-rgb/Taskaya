@@ -80,6 +80,7 @@ export type Order = {
   needsQuote: boolean; // الطلب لازم عرض سعر قبل التأكيد
   canConfirmDirect: boolean; // ينفع يتأكد بالسعر المكتوب من غير عرض
   cancelReason: string | null;
+  discount: number; // خصم كوبون العميل، بيتخصم من السعر
   commission: number | null; // بتتثبت من السيرفر أول ما الطلب يتقبل — مابنحسبهاش
   accepted: boolean;
   distanceKm: number | null;
@@ -104,6 +105,7 @@ type RawOrder = {
   quote_reject_reason: string | null;
   cancel_reason: string | null;
   commission_amount: number | null;
+  discount_amount?: number | null;
   accepted_at: string | null;
   created_at: string;
   updated_at: string | null;
@@ -153,6 +155,7 @@ function toOrder(b: RawOrder): Order {
     canConfirmDirect: !custom && canConfirm(b.status),
     cancelReason: b.cancel_reason,
     commission: num(b.commission_amount),
+    discount: num(b.discount_amount) ?? 0,
     accepted: !!b.accepted_at,
     distanceKm: num(b.distance_km),
     customerName: b.customer_name,

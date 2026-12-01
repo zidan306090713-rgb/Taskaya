@@ -13,6 +13,7 @@ export default function TabsLayout() {
       tabs={[
         { name: 'index', title: tr('الرئيسية', 'Home'), icon: 'home' },
         { name: 'orders', title: tr('طلباتي', 'My Orders'), icon: 'receipt' },
+        { name: 'coins', title: tr('العملات', 'Coins'), icon: 'coins' },
         { name: 'profile', title: tr('حسابي', 'Profile'), icon: 'person' },
       ]}
     />

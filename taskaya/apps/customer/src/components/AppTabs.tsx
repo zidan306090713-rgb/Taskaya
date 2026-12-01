@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { TabIcon } from '@/components/TabIcon';
 import { BlurView } from 'expo-blur';
 import { Tabs } from 'expo-router';
 import { ReactNode, useEffect, useState } from 'react';
@@ -9,7 +9,6 @@ import FloatingTabBar from '@/components/FloatingTabBar';
 import { takePendingNav } from '@/lib/inbox';
 
 // شريط التابات العايم — مشترك بين العميل ومقدم الخدمة
-type IconName = keyof typeof Ionicons.glyphMap;
 export type TabDef = { name: string; title: string; icon: string };
 
 const BAR_HEIGHT = 66;
@@ -98,7 +97,7 @@ export function AppTabs({ tabs, base }: { tabs: TabDef[]; base?: string }) {
           options={{
             title: t.title,
             tabBarIcon: ({ color, size, focused }) => (
-              <Ionicons name={(focused ? t.icon : `${t.icon}-outline`) as IconName} size={size} color={color as string} />
+              <TabIcon name={t.icon} size={size} color={color as string} focused={focused} />
             ),
           }}
         />

@@ -232,7 +232,7 @@ export default function CoinsScreen() {
           <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { opacity: Platform.OS === 'android' ? 0.95 : 0.78 }]} />
           <LinearGradient colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0)']} style={styles.headSheen} />
         </View>
-        <Text style={styles.heroTitle}>{tr('العملات', 'Coins')}</Text>
+        <Text style={[styles.heroTitle, { alignSelf: 'stretch', textAlign: ta }]}>{tr('العملات', 'Coins')}</Text>
         <View style={[styles.wallets, { flexDirection: row }]}>
           <View style={[styles.wbox, { flexDirection: row }]}>
             <View style={styles.greenDot} />

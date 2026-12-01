@@ -115,14 +115,40 @@ bdi { unicode-bidi: isolate; }
 .lb-mid li { display: flex; align-items: center; gap: 12px; font-weight: 600; color: #C9D3EC; }
 .lb-mid li > span { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: rgba(31,91,255,0.22); color: #9DB8FF; flex-shrink: 0; }
 .lb-foot { position: relative; z-index: 1; font-size: 13px; font-weight: 600; color: var(--side-muted); }
-.login-side { display: grid; place-items: center; padding: 32px 20px; }
-.login-card { width: 100%; max-width: 400px; display: grid; gap: 16px; animation: rise .35s ease; }
-.login-card h2 { font-size: 26px; }
-.login-card > .muted { margin-top: -10px; font-size: 14px; }
-.login-logo { display: none; justify-items: center; }
-.pw { position: relative; }
-.pw input { padding-inline-start: 64px; }
-.pw .link-btn { position: absolute; inset-inline-start: 8px; top: 50%; transform: translateY(-50%); }
+.login-side { position: relative; display: grid; place-items: center; padding: 32px 20px; overflow: hidden; }
+.login-hero, .login-dot { display: none; }
+.login-stack { position: relative; z-index: 2; width: 100%; max-width: 410px; display: grid; gap: 14px; animation: rise .35s ease; }
+.login-card {
+  display: grid; gap: 14px; padding: 28px 24px 26px; border-radius: 26px;
+  background: var(--glass-strong); border: 1px solid var(--glass-border);
+  box-shadow: 0 24px 60px rgba(11,27,63,0.12), inset 0 1px 0 rgba(255,255,255,0.6);
+  backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3);
+}
+.lc-head { display: grid; gap: 4px; margin-bottom: 6px; }
+.lc-head h2 { font-size: 26px; color: var(--accent-text); }
+.lc-head .muted { font-size: 14px; font-weight: 600; }
+.lfield {
+  position: relative; display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 16px;
+  border-radius: 16px; border: 1px solid var(--field-border); background: var(--field); color: var(--muted);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.lfield:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); color: var(--accent-text); }
+.lfield input { flex: 1; min-width: 0; height: 52px; border: none; background: none; outline: none; color: var(--ink); font-size: 15px; font-weight: 600; }
+.lfield input[type="tel"]:not(:placeholder-shown) { direction: ltr; text-align: right; }
+.lf-ico { font-size: 20px; }
+.lf-eye { display: grid; place-items: center; width: 36px; height: 36px; margin-inline-end: -8px; border: none; border-radius: 10px; background: none; color: var(--muted); font-size: 18px; }
+.lf-eye:hover { color: var(--accent-text); background: var(--accent-soft); }
+.login-cta {
+  display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; margin-top: 6px;
+  border: none; border-radius: 16px; color: #FFFFFF; font-size: 16px; font-weight: 800;
+  background: linear-gradient(90deg, var(--accent-dark), var(--accent) 55%, var(--accent-light));
+  box-shadow: 0 12px 26px var(--accent-glow); transition: transform .1s ease, filter .15s ease;
+}
+.login-cta:hover:not(:disabled) { filter: brightness(1.06); }
+.login-cta:active:not(:disabled) { transform: scale(0.98); }
+.login-note { text-align: center; font-size: 14px; font-weight: 600; color: var(--muted); margin-top: 8px; }
+.login-note b { color: var(--accent-text); font-weight: 800; }
+.login-secure { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); opacity: .85; }
 
 /* ===== الهيكل: شريط جانبي كحلي ثابت ===== */
 .shell { position: relative; z-index: 1; min-height: 100vh; display: grid; grid-template-columns: 264px minmax(0, 1fr); }
@@ -473,8 +499,24 @@ kbd { min-width: 22px; height: 22px; padding: 0 6px; display: inline-grid; place
   .main { padding: 24px 20px 40px; }
   .login-page { grid-template-columns: 1fr; }
   .login-brand { display: none; }
-  .login-logo { display: grid; }
-  .login-card h2, .login-card > .muted { text-align: center; }
+  /* زي شاشة دخول التطبيق: هيدر أزرق متدرّج + كارت زجاج راكب عليه */
+  .login-side { display: block; min-height: 100vh; padding: 0 20px 32px; }
+  .login-hero {
+    position: absolute; top: 0; left: 0; right: 0; height: 410px; display: flex; flex-direction: column; align-items: center;
+    padding-top: calc(36px + env(safe-area-inset-top)); overflow: hidden; border-radius: 0 0 34px 34px;
+    background: linear-gradient(180deg, rgba(31,91,255,0.72), rgba(31,91,255,0.95));
+  }
+  .lh-glow { position: absolute; border-radius: 50%; background: rgba(255,255,255,0.14); }
+  .lh-glow.g1 { width: 220px; height: 220px; top: -80px; left: -70px; }
+  .lh-glow.g2 { width: 160px; height: 160px; bottom: -70px; right: -50px; }
+  .lh-logo {
+    position: relative; width: 104px; height: 104px; display: grid; place-items: center; border-radius: 28px; background: #FFFFFF;
+    box-shadow: 0 0 0 8px rgba(255,255,255,0.28), 0 16px 34px rgba(7,18,48,0.25);
+  }
+  .lh-name { position: relative; margin-top: 26px; color: #FFFFFF; font-size: 24px; font-weight: 800; letter-spacing: 7px; direction: ltr; }
+  .lh-tag { position: relative; margin-top: 8px; color: rgba(255,255,255,0.85); font-size: 14px; font-weight: 600; }
+  .login-dot { display: block; position: absolute; z-index: 1; border-radius: 50%; background: var(--accent); opacity: .75; }
+  .login-stack { margin: 0 auto; padding-top: 275px; }
 }
 
 /* ===== موبايل: شريط فوق + تنقّل تحت + التفاصيل شاشة كاملة ===== */

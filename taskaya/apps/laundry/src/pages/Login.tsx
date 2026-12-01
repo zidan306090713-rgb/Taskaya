@@ -11,6 +11,12 @@ const POINTS = [
   { e: '🗂', t: 'تابع كل سجادة من الاستلام لحد التسليم' },
 ];
 
+// نقط زرقا صغيرة طايرة في الخلفية (زي شاشة دخول التطبيق)
+const DOTS = [
+  { top: '58%', left: '6%', s: 6 }, { top: '64%', right: '5%', s: 9 }, { top: '79%', right: '27%', s: 4 },
+  { top: '85%', left: '9%', s: 6 }, { top: '87%', left: '40%', s: 6 }, { top: '95%', left: '47%', s: 8 },
+];
+
 // دخول بس — حسابات المغاسل بيعملها الأدمن (موبايل + كلمة سر). مفيش تسجيل جديد.
 export default function Login() {
   const { session, denied, loading } = useAuth();
@@ -54,36 +60,55 @@ export default function Login() {
       </section>
 
       <section className="login-side">
-        <form className="login-card" onSubmit={submit} noValidate>
-          <div className="login-logo">
-            <OrbitLogo size={72} />
-          </div>
-          <h2>أهلًا بيك تاني</h2>
-          <p className="muted">ادخل برقم موبايل المغسلة وكلمة السر اللي اتبعتتلك</p>
+        {/* موبايل: هيدر أزرق متدرّج فيه اللوجو، والكارت راكب عليه */}
+        <header className="login-hero" aria-hidden="true">
+          <span className="lh-glow g1" />
+          <span className="lh-glow g2" />
+          <span className="lh-logo"><OrbitLogo size={66} /></span>
+          <div className="lh-name">TASKAYA</div>
+          <p className="lh-tag">بوابة المغاسل · شغلك يمشي أسرع</p>
+        </header>
+        {DOTS.map((d, i) => (
+          <span key={i} className="login-dot" style={{ top: d.top, left: d.left, right: d.right, width: d.s, height: d.s }} />
+        ))}
 
-          {error ? <div className="alert"><Ico e="⚠" />{error}</div> : null}
-          {!error && denied && !busy ? (
-            <div className="alert"><Ico e="⚠" />الحساب ده مش حساب مغسلة. البوابة دي للمغاسل بس.</div>
-          ) : null}
-
-          <label className="field">
-            <span>رقم الموبايل</span>
-            <input type="tel" dir="ltr" inputMode="tel" autoComplete="username" placeholder="01xxxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} autoFocus />
-          </label>
-          <label className="field">
-            <span>كلمة السر</span>
-            <div className="pw">
-              <input type={show ? 'text' : 'password'} dir="ltr" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-              <button type="button" className="link-btn" onClick={() => setShow((s) => !s)}>{show ? 'إخفاء' : 'إظهار'}</button>
+        <div className="login-stack">
+          <form className="login-card" onSubmit={submit} noValidate>
+            <div className="lc-head">
+              <h2>أهلًا بعودتك</h2>
+              <p className="muted">ادخل برقم موبايل المغسلة وكلمة السر اللي اتبعتتلك</p>
             </div>
-          </label>
 
-          <button className="btn primary block lg" disabled={busy}>
-            {busy ? <Ico e="⌛" className="spin" /> : null}
-            {busy ? 'جاري الدخول…' : 'دخول'}
-          </button>
-          <p className="muted small center">{tried ? 'نسيت كلمة السر؟ كلّم فريق تاسكاية يعملك واحدة جديدة.' : 'مش معاك حساب؟ فريق تاسكاية هو اللي بيعمل حسابات المغاسل.'}</p>
-        </form>
+            {error ? <div className="alert"><Ico e="⚠" />{error}</div> : null}
+            {!error && denied && !busy ? (
+              <div className="alert"><Ico e="⚠" />الحساب ده مش حساب مغسلة. البوابة دي للمغاسل بس.</div>
+            ) : null}
+
+            <label className="lfield">
+              <Ico e="📞" className="lf-ico" />
+              <input type="tel" inputMode="tel" autoComplete="username" placeholder="رقم الموبايل" aria-label="رقم الموبايل" value={phone} onChange={(e) => setPhone(e.target.value)} autoFocus />
+            </label>
+            <label className="lfield">
+              <Ico e="🔒" className="lf-ico" />
+              <input type={show ? 'text' : 'password'} autoComplete="current-password" placeholder="كلمة السر" aria-label="كلمة السر" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <button type="button" className="lf-eye" onClick={() => setShow((s) => !s)} aria-label={show ? 'إخفاء كلمة السر' : 'إظهار كلمة السر'}>
+                <Ico e={show ? '🙈' : '👁'} />
+              </button>
+            </label>
+
+            <button className="login-cta" disabled={busy}>
+              {busy ? <Ico e="⌛" className="spin" /> : null}
+              <span>{busy ? 'جاري الدخول…' : 'تسجيل الدخول'}</span>
+              {busy ? null : <Ico e="←" />}
+            </button>
+          </form>
+
+          <p className="login-note">
+            {tried ? 'نسيت كلمة السر؟ ' : 'مش معاك حساب؟ '}
+            <b>{tried ? 'كلّم فريق تاسكاية' : 'فريق تاسكاية بيعمله ليك'}</b>
+          </p>
+          <p className="login-secure"><Ico e="🛡" />اتصال آمن ومشفّر</p>
+        </div>
       </section>
     </div>
   );

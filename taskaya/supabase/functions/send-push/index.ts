@@ -62,7 +62,7 @@ function text(lang: Lang, status: string, c: Ctx): [string, string] | null {
     case 'in_progress':
       return [ar ? 'بدأ العمل على طلبك 🛠️' : 'Work has started 🛠️', join(c.svc, withWho)];
     case 'completed':
-      return [ar ? 'تم تنفيذ خدمتك 🎉' : 'Service completed 🎉', join(c.svc, ar ? 'شكرًا لاختيارك TASKAYA' : 'Thanks for choosing TASKAYA')];
+      return [ar ? 'تم تنفيذ خدمتك 🎉' : 'Service completed 🎉', join(c.svc, ar ? 'شكرًا لاختيارك TASKAYA' : 'Thanks for choosing TASKAYA', ar ? 'قيّم المغسلة ⭐' : 'Rate the laundry ⭐')];
     case 'cancelled':
       return [ar ? 'تم إلغاء الحجز' : 'Booking cancelled', join(c.svc, c.reason ?? c.when)];
     case 'rejected':

@@ -12,6 +12,7 @@ import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, Vi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProviderRow } from '@/components/ui/ProviderRow';
 import { SearchField } from '@/components/ui/SearchField';
+import { usePullRefresh } from '@/components/ui/Refresh';
 import { ListSkeleton } from '@/components/ui/Skeleton';
 import { lang, t, tr } from '@/i18n';
 import { Category, getCategories, getCategoryPage, getLaundries, openFirst, peekLaundries, ProviderCard } from '@/lib/api';
@@ -134,6 +135,13 @@ export default function Home() {
     return true;
   }
   const [noLoc, setNoLoc] = useState(false);
+  // السحب لتحت: المغاسل من السيرفر على طول (بالموقع لو متاح) + نشيك على نسخة الكتالوج
+  const refreshControl = usePullRefresh(async () => {
+    const at = await getMyCoords(false);
+    const l = await getLaundries({ lat: at?.lat, lng: at?.lng, force: true });
+    setLaundries(l);
+    setLoadErr(false);
+  }, headH);
   // الشبكة فشلت: نعيد الطلب من غير كاش
   const retry = () => {
     getLaundries({ force: true })
@@ -214,7 +222,7 @@ export default function Home() {
       <Animated.View style={[styles.inner, styles.body, bodyAnim]}>
         {/* ===== القايمة: هي بس اللي بتتسحب ===== */}
         <View style={styles.listArea} onLayout={(e) => setListW(e.nativeEvent.layout.width)}>
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.listContent, { paddingTop: headH + 12, paddingBottom: Math.max(insets.bottom, 12) + 100 }]} showsVerticalScrollIndicator={false}>
+          <ScrollView refreshControl={refreshControl} style={{ flex: 1 }} contentContainerStyle={[styles.listContent, { paddingTop: headH + 12, paddingBottom: Math.max(insets.bottom, 12) + 100 }]} showsVerticalScrollIndicator={false}>
             {noLoc && !searching && list && list.length > 0 ? (
               <Pressable onPress={() => void askLocation()} style={styles.locPill} accessibilityRole="button">
                 <Ionicons name="navigate-circle-outline" size={18} color={c.accentText} />

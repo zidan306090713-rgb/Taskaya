@@ -53,7 +53,8 @@ export async function loadInbox(uid: string, force = false): Promise<void> {
     st = { uid, items: null, at: 0, ...r };
     subs.forEach((f) => f());
   }
-  if (!force && st.items && Date.now() - st.at < 60_000) return;
+  // 3 دقايق: الإشعار الجديد (push) والسحب لتحت بيجيبوا من السيرفر على طول
+  if (!force && st.items && Date.now() - st.at < 3 * 60_000) return;
   if (inflight) return inflight;
   inflight = (async () => {
     const { data, error } = await supabase.rpc('my_inbox');

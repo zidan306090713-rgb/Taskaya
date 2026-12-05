@@ -396,14 +396,15 @@ export const myReviewOf = (b: Pick<Booking, 'reviews'>): MyReview | null =>
   Array.isArray(b.reviews) ? b.reviews[0] ?? null : b.reviews ?? null;
 
 const bookingsStore = new Map<string, { at: number; data: Booking[] }>();
-// "طلباتي" بتتحفظ 30 ثانية — وأي حجز جديد أو رد على عرض أو إشعار بيمسحها فتتجاب على طول
+// "طلباتي" بتتحفظ دقيقتين — وأي حجز جديد أو رد على عرض أو إشعار بيمسحها فتتجاب على طول
 export function invalidateBookings() {
   bookingsStore.clear();
 }
 
 export async function getMyBookings(uid: string, force = false): Promise<Booking[]> {
   const hit = bookingsStore.get(uid);
-  if (!force && hit && Date.now() - hit.at < 30_000) return hit.data;
+  // 2 دقايق: أي حجز/رد على عرض/إشعار بيمسح الكاش، والسحب لتحت بيجيب من السيرفر على طول
+  if (!force && hit && Date.now() - hit.at < 2 * 60_000) return hit.data;
   const { data } = await supabase
     .from('bookings')
     .select('id, booking_number, status, scheduled_at, quoted_price, final_price, pricing_model, quote_prev_status, quote_prev_price, quote_note, cancel_reason, quote_reject_reason, updated_at, coupon_id, discount_amount, provider_profiles(business_name, logo_url, cover_url), services(name_ar, name_en), reviews(rating, comment)')

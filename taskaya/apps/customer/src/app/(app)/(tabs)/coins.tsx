@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
+import { usePullRefresh } from '@/components/ui/Refresh';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -57,6 +58,7 @@ export default function CoinsScreen() {
       load();
     }, [load]),
   );
+  const refreshControl = usePullRefresh(() => load(true), headH); // السحب لتحت = من السيرفر على طول
 
   const flash = (t: string) => {
     setMsg(t);
@@ -149,7 +151,7 @@ export default function CoinsScreen() {
   return (
     <View style={{ flex: 1, overflow: 'hidden' }}>
       <GlowBg />
-      <ScrollView contentContainerStyle={{ paddingTop: headH + 14, paddingBottom: Math.max(insets.bottom, 12) + 110 }} showsVerticalScrollIndicator={false}>
+      <ScrollView refreshControl={refreshControl} contentContainerStyle={{ paddingTop: headH + 14, paddingBottom: Math.max(insets.bottom, 12) + 110 }} showsVerticalScrollIndicator={false}>
 
         {!s ? (
           <View style={styles.center}>

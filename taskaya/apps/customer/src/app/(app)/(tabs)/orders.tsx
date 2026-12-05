@@ -12,6 +12,7 @@ import { ListSkeleton } from '@/components/ui/Skeleton';
 import { isRTL, lang, tr } from '@/i18n';
 import { answerQuote, Booking, getMyBookings, myReviewOf } from '@/lib/api';
 import { RateBox } from '@/components/orders/RateBox';
+import { usePullRefresh } from '@/components/ui/Refresh';
 import { takeRateNudge } from '@/lib/rateNudge';
 import { useOnPush } from '@/lib/push';
 import { useAuth } from '@/providers/AuthProvider';
@@ -424,8 +425,8 @@ export default function Orders() {
   // الحجوزات اللي مستنية ردك تظهر الأول
   const load = useCallback(
     (force = false) => {
-      if (!uid) return;
-      getMyBookings(uid, force).then((l) =>
+      if (!uid) return Promise.resolve();
+      return getMyBookings(uid, force).then((l) =>
         setList([...l].sort((a, b) => Number(b.status === AWAITING) - Number(a.status === AWAITING))),
       );
     },
@@ -436,7 +437,8 @@ export default function Orders() {
       load();
     }, [load]),
   );
-  useOnPush(useCallback(() => load(true), [load]));
+  useOnPush(useCallback(() => void load(true), [load]));
+  const refreshControl = usePullRefresh(() => load(true), headH); // السحب لتحت = من السيرفر على طول
 
   // جاي من إشعار (?open=<رقم الحجز>) → افتح الطلب ده على طول
   const { open: openParam } = useLocalSearchParams<{ open?: string }>();
@@ -487,6 +489,7 @@ export default function Orders() {
     <View style={styles.page}>
       <GlowBg />
       <ScrollView
+        refreshControl={refreshControl}
         style={StyleSheet.absoluteFill}
         contentContainerStyle={[styles.listContent, { paddingTop: headH + 14, paddingBottom: Math.max(insets.bottom, 12) + 100 }]}
         showsVerticalScrollIndicator={false}

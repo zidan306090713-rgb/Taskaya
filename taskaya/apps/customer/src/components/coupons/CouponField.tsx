@@ -43,7 +43,7 @@ export function CouponField({ bookingId, value, price, onApplied }: {
   onApplied: (id: string | null, discount: number) => void;
 }) {
   const { c } = useTheme();
-  const [list, setList] = useState<MyCoupon[] | null>(null);
+  const [all, setList] = useState<MyCoupon[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState('');
 
@@ -57,11 +57,11 @@ export function CouponField({ bookingId, value, price, onApplied }: {
     q = bookingId ? q.or(`booking_id.is.null,booking_id.eq.${bookingId}`) : q.is('booking_id', null);
     q.then(({ data }) => {
       if (!live) return;
-      const now = Date.now();
-      setList(((data ?? []) as MyCoupon[]).filter((cp) => cp.id === value || new Date(cp.expires_at).getTime() > now));
+      setList((data ?? []) as MyCoupon[]);
     });
     return () => { live = false; };
-  }, [bookingId, value]);
+    // مرة واحدة لكل طلب — اختيار كوبون مش محتاج نعيد تحميل القايمة
+  }, [bookingId]);
 
   const pick = async (id: string | null) => {
     if (busy) return;
@@ -77,7 +77,11 @@ export function CouponField({ bookingId, value, price, onApplied }: {
     onApplied(id, Number((data as { discount_amount?: number } | null)?.discount_amount ?? 0));
   };
 
-  if (list === null) return null;
+  if (all === null) return null;
+  // المنتهي بيستخبى، إلا لو هو المختار على الطلب
+  // eslint-disable-next-line react-hooks/purity -- expiry check at render time is intended
+  const now = Date.now();
+  const list = all.filter((cp) => cp.id === value || new Date(cp.expires_at).getTime() > now);
 
   if (list.length === 0) {
     return (

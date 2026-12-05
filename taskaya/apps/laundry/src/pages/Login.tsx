@@ -70,7 +70,7 @@ export default function Login() {
           <span className="lh-sheen" />
           <span className="lh-ring"><span className="lh-logo"><OrbitLogo size={70} /></span></span>
           <div className="lh-name">TASKAYA</div>
-          <p className="lh-tag">سجادك يرجعلك نضيف. من غير ما تتحرك.</p>
+          <p className="lh-tag">لوحة المغاسل</p>
         </header>
         {DOTS.map((d, i) => (
           <span key={i} className="login-dot" style={{ top: d.top, left: d.left, right: d.right, width: d.s, height: d.s }} />

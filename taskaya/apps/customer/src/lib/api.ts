@@ -383,7 +383,12 @@ export type Booking = {
   discount_amount?: number | null;
   provider_profiles: { business_name: string; logo_url?: string | null; cover_url?: string | null } | null;
   services: { name_ar: string; name_en: string } | null;
+  // تقييمي للمغسلة على الطلب ده (044) — PostgREST ممكن يرجّعه object أو array
+  reviews?: MyReview | MyReview[] | null;
 };
+export type MyReview = { rating: number; comment: string | null };
+export const myReviewOf = (b: Pick<Booking, 'reviews'>): MyReview | null =>
+  Array.isArray(b.reviews) ? b.reviews[0] ?? null : b.reviews ?? null;
 
 const bookingsStore = new Map<string, { at: number; data: Booking[] }>();
 // "طلباتي" بتتحفظ 30 ثانية — وأي حجز جديد أو رد على عرض أو إشعار بيمسحها فتتجاب على طول
@@ -396,7 +401,7 @@ export async function getMyBookings(uid: string, force = false): Promise<Booking
   if (!force && hit && Date.now() - hit.at < 30_000) return hit.data;
   const { data } = await supabase
     .from('bookings')
-    .select('id, booking_number, status, scheduled_at, quoted_price, final_price, pricing_model, quote_prev_status, quote_prev_price, quote_note, cancel_reason, quote_reject_reason, coupon_id, discount_amount, provider_profiles(business_name, logo_url, cover_url), services(name_ar, name_en)')
+    .select('id, booking_number, status, scheduled_at, quoted_price, final_price, pricing_model, quote_prev_status, quote_prev_price, quote_note, cancel_reason, quote_reject_reason, coupon_id, discount_amount, provider_profiles(business_name, logo_url, cover_url), services(name_ar, name_en), reviews(rating, comment)')
     .eq('customer_id', uid)
     .order('created_at', { ascending: false });
   const list = (data ?? []) as unknown as Booking[];
@@ -439,6 +444,18 @@ export function clearCatalogCaches() {
 
 // ---------- رد العميل على عرض السعر ----------
 // الرفض لازم معاه سبب: المغسلة بتشوفه وتقدر تبعت عرض جديد
+// العميل بيقيّم المغسلة بعد التسليم (مرة واحدة لكل طلب). بيرجّع null لو تمام أو رسالة بالعربي/الإنجليزي
+export async function rateLaundry(bookingId: string, rating: number, comment: string): Promise<string | null> {
+  const { error } = await supabase.rpc('rate_laundry', { p_booking: bookingId, p_rating: rating, p_comment: comment.trim() || null });
+  invalidateBookings();
+  if (!error) return null;
+  const m = error.message;
+  if (m.includes('ALREADY_RATED')) return tr('انت قيّمت الطلب ده قبل كده', 'You already rated this order');
+  if (m.includes('NOT_COMPLETED')) return tr('تقدر تقيّم بعد ما الطلب يتسلم', 'You can rate after delivery');
+  if (m.includes('BAD_RATING')) return tr('اختار من 1 لـ 5 نجوم', 'Pick 1 to 5 stars');
+  return tr('حصلت مشكلة، حاول تاني', 'Something went wrong, try again');
+}
+
 export async function answerQuote(bookingId: string, accept: boolean, reason?: string) {
   invalidateBookings();
   const { data, error } = await supabase.rpc('answer_quote', {

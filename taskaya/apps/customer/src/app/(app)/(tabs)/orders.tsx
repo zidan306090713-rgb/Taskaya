@@ -10,7 +10,8 @@ import { GlowBg } from '@/components/home/GlowBg';
 import { CouponField } from '@/components/coupons/CouponField';
 import { ListSkeleton } from '@/components/ui/Skeleton';
 import { isRTL, lang, tr } from '@/i18n';
-import { answerQuote, Booking, getMyBookings } from '@/lib/api';
+import { answerQuote, Booking, getMyBookings, myReviewOf } from '@/lib/api';
+import { RateBox } from '@/components/orders/RateBox';
 import { useOnPush } from '@/lib/push';
 import { useAuth } from '@/providers/AuthProvider';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -183,6 +184,12 @@ function OrderCard({ b, onOpen }: { b: Booking; onOpen: () => void }) {
         <View style={styles.numPill}>
           <Text style={styles.numText}>#{b.booking_number}</Text>
         </View>
+        {b.status === 'completed' && !myReviewOf(b) ? (
+          <View style={styles.ratePill}>
+            <Ionicons name="star" size={12} color="#F59E0B" />
+            <Text style={styles.rateText}>{tr('قيّم المغسلة', 'Rate the laundry')}</Text>
+          </View>
+        ) : null}
         <Text style={[styles.price, price == null && styles.priceMuted]}>{price != null ? `${price} ${EGP()}` : tr('السعر لم يحدد بعد', 'Price not set yet')}</Text>
       </View>
     </Pressable>
@@ -304,6 +311,8 @@ function OrderSheet({ b, onClose, onChanged }: { b: Booking; onClose: () => void
                   </Text>
                 </View>
               ) : null}
+
+              {b.status === 'completed' ? <RateBox bookingId={b.id} review={myReviewOf(b)} onDone={onChanged} /> : null}
 
               {beforeQuote ? (
                 <View style={styles.details}>
@@ -596,6 +605,8 @@ const makeStyles = (c: Palette) =>
     numPill: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: 999, backgroundColor: c.accentSoft },
     numText: { fontFamily: fonts.bold, fontSize: 12, color: c.accentText, letterSpacing: 0.5 },
     price: { fontFamily: fonts.bold, fontSize: 15, color: c.accentText },
+    ratePill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(245,158,11,0.14)' },
+    rateText: { fontFamily: fonts.semibold, fontSize: 12, color: c.isDark ? '#FBBF24' : '#B45309' },
     priceMuted: { fontFamily: fonts.regular, fontSize: 13, color: c.textSecondary },
 
     // النافذة

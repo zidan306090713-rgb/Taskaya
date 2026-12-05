@@ -89,4 +89,5 @@ export const BOARD: { key: string; ar: string; statuses: string[] }[] = [
   { key: 'in_progress', ar: 'بتتنضف', statuses: ['in_progress'] },
   { key: 'ready', ar: 'جاهزة', statuses: ['ready'] },
   { key: 'out_for_delivery', ar: 'في الطريق', statuses: ['out_for_delivery'] },
+  { key: 'done', ar: 'منتهية وملغية', statuses: ['completed', 'cancelled', 'rejected'] },
 ];

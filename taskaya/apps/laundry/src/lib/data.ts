@@ -82,6 +82,8 @@ export type Order = {
   cancelReason: string | null;
   discount: number; // خصم كوبون العميل، بيتخصم من السعر
   commission: number | null; // بتتثبت من السيرفر أول ما الطلب يتقبل — مابنحسبهاش
+  commissionRate: number | null; // نسبة العمولة % (من السيرفر)
+  coupon: Coupon | null; // كوبون العميل — تاسكاية بتدفع تمنه
   accepted: boolean;
   distanceKm: number | null;
   customerName: string | null;
@@ -91,7 +93,16 @@ export type Order = {
   mapUrl: string | null;
 };
 
-// شكل laundry_orders() (migration 033)
+// كوبون العميل: نفس coupon_discount() في الداتابيز (migration 040)
+export type Coupon = { type: 'percent' | 'fixed'; value: number; max: number | null };
+export function couponOff(c: Coupon | null, price: number): number {
+  if (!c || !(price > 0)) return 0;
+  const raw = c.type === 'percent' ? Math.round(price * c.value) / 100 : c.value;
+  const capped = c.type === 'percent' && c.max != null ? Math.min(raw, c.max) : raw;
+  return Math.min(price, Math.max(0, capped));
+}
+
+// شكل laundry_orders() (migration 033 + 041)
 type RawOrder = {
   id: string;
   booking_number: number;
@@ -106,6 +117,10 @@ type RawOrder = {
   cancel_reason: string | null;
   commission_amount: number | null;
   discount_amount?: number | null;
+  commission_rate?: number | null;
+  coupon_type?: string | null;
+  coupon_value?: number | null;
+  max_discount?: number | null;
   accepted_at: string | null;
   created_at: string;
   updated_at: string | null;
@@ -156,6 +171,10 @@ function toOrder(b: RawOrder): Order {
     cancelReason: b.cancel_reason,
     commission: num(b.commission_amount),
     discount: num(b.discount_amount) ?? 0,
+    commissionRate: num(b.commission_rate),
+    coupon: b.coupon_type && b.coupon_value != null
+      ? { type: b.coupon_type === 'percent' ? 'percent' : 'fixed', value: Number(b.coupon_value), max: num(b.max_discount) }
+      : null,
     accepted: !!b.accepted_at,
     distanceKm: num(b.distance_km),
     customerName: b.customer_name,

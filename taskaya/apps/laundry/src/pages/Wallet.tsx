@@ -11,6 +11,7 @@ const KIND: Record<string, { ar: string; e: string }> = {
   settlement: { ar: 'سدّدت لتاسكاية', e: '⬆' },
   payout: { ar: 'تاسكاية حوّلتلك', e: '⬇' },
   adjustment: { ar: 'تسوية', e: '⇄' },
+  coupon_credit: { ar: 'تعويض كوبون من تاسكاية', e: '🏷' },
 };
 
 type Filter = 'all' | 'commission' | 'paid' | 'other';
@@ -18,7 +19,7 @@ const FILTERS: { key: Filter; ar: string; test: (r: LedgerRow) => boolean }[] = 
   { key: 'all', ar: 'الكل', test: () => true },
   { key: 'commission', ar: 'عمولات', test: (r) => r.kind === 'commission' },
   { key: 'paid', ar: 'تسديدات وتحويلات', test: (r) => r.kind === 'settlement' || r.kind === 'payout' },
-  { key: 'other', ar: 'تسويات', test: (r) => r.kind === 'adjustment' || r.kind === 'online_earning' },
+  { key: 'other', ar: 'تسويات', test: (r) => r.kind === 'adjustment' || r.kind === 'online_earning' || r.kind === 'coupon_credit' },
 ];
 
 const monthKey = (iso: string) => new Date(iso).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' });

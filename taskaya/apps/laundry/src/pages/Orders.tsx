@@ -12,7 +12,6 @@ import { BOARD, NEXT, statusOf, TABS, type TabKey } from '../lib/status';
 import { useToast } from '../lib/toast';
 
 type View = 'list' | 'board';
-const VIEW_KEY = 'taskaya-laundry-view';
 
 const tm = (iso: string | null) => (iso ? new Date(iso).getTime() : Number.MAX_SAFE_INTEGER);
 // الجديدة: الأقدم فوق (مستنية من بدري) · الشغالة: الأقرب ميعاد فوق · الباقي: الأحدث فوق
@@ -41,7 +40,7 @@ export default function Orders() {
   const list = q.data ?? [];
 
   const tab = (TABS.some((t) => t.key === params.get('tab')) ? params.get('tab') : 'new') as TabKey;
-  const view: View = (params.get('view') as View) || (localStorage.getItem(VIEW_KEY) as View) || 'list';
+  const view = 'board' as View; // لوحة الشغل بس — القايمة بتظهر بس وقت البحث
   const openId = params.get('open');
   const quoteFirst = params.get('quote') === '1';
 
@@ -58,10 +57,6 @@ export default function Orders() {
       { replace: true },
     );
   const setTab = (t: TabKey) => patch({ tab: t });
-  const setView = (v: View) => {
-    localStorage.setItem(VIEW_KEY, v);
-    patch({ view: v });
-  };
   const openOrder = (id: string, quote = false) => patch({ open: id, quote: quote ? '1' : null });
   const close = () => patch({ open: null, quote: null });
 
@@ -131,14 +126,6 @@ export default function Orders() {
           <h1>الطلبات</h1>
         </div>
         <div className="head-actions">
-          <div className="seg-toggle" role="radiogroup" aria-label="طريقة العرض">
-            <button role="radio" aria-checked={view === 'list'} className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}>
-              <Ico e="☰" /> قايمة
-            </button>
-            <button role="radio" aria-checked={view === 'board'} className={view === 'board' ? 'on' : ''} onClick={() => setView('board')}>
-              <Ico e="🗂" /> لوحة الشغل
-            </button>
-          </div>
           <button className="btn ghost" onClick={() => void q.refetch()} disabled={q.isFetching} title="تحديث (R)">
             <Ico e="🔄" className={q.isFetching ? 'spin' : ''} /> تحديث
           </button>
@@ -190,7 +177,7 @@ export default function Orders() {
       {view === 'board' && !s ? (
         <div className="board">
           {BOARD.map((col) => {
-            const items = list.filter((o) => col.statuses.includes(o.status)).sort(sortFor(col.key === 'new' ? 'new' : 'active'));
+            const items = list.filter((o) => col.statuses.includes(o.status)).sort(sortFor(col.key === 'new' ? 'new' : col.key === 'done' ? 'done' : 'active'));
             const color = statusOf(col.statuses[0]).color;
             return (
               <section key={col.key} className="col" style={{ '--c': color } as CSSProperties}>
@@ -201,7 +188,7 @@ export default function Orders() {
                 </div>
                 <div className="col-body">
                   {q.isPending ? <div className="card card-skel sm" /> : null}
-                  {!q.isPending && !items.length ? <div className="col-empty">فاضي</div> : null}
+                  {!q.isPending && !items.length ? <div className="col-empty">لا يوجد</div> : null}
                   {items.map((o) => (
                     <OrderCard key={o.id} compact {...cardProps(o)} />
                   ))}
@@ -284,7 +271,13 @@ function OrderCard({ o, selected, busy, compact, onOpen, onQuote, onNext }: Card
             <span><Ico e="📍" />{km(o.distanceKm)}</span>
           ) : null}
           <span className={o.price == null ? 'oc-price muted' : 'oc-price'}>
-            {o.price == null ? 'من غير سعر' : money(o.price)}
+            {o.price == null ? 'من غير سعر' : o.discount > 0 ? (
+              <>
+                <s>{money(o.price)}</s>
+                {money(Math.max(o.price - o.discount, 0))}
+                <span className="oc-coupon" title="العميل استخدم كوبون — تاسكاية بتعوّضك الفرق">كوبون</span>
+              </>
+            ) : money(o.price)}
           </span>
         </div>
         {isNew ? (

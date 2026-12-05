@@ -1,40 +1,126 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useUid } from '../lib/auth';
-import { cancelOrder, sendQuote, setOrderStatus, type Order } from '../lib/data';
+import { cancelOrder, couponOff, sendQuote, setOrderStatus, type Coupon, type Order } from '../lib/data';
 import { ago, dateTime, km, localPhone, money, toNum } from '../lib/format';
 import { useLaundry } from '../lib/queries';
-import { canCancel, canQuote, cancelStatusFor, isCancelled, isNew, isWaiting, NEXT, stepIndex, STEPS } from '../lib/status';
+import { canCancel, canQuote, cancelStatusFor, isCancelled, isNew, isWaiting, NEXT, statusOf, stepIndex, STEPS } from '../lib/status';
 import { useToast } from '../lib/toast';
 import { Ico } from './Ico';
-import { StatusBadge } from './StatusBadge';
 
 type Mode = null | 'quote' | 'cancel';
 
 const REASONS = ['مش متاحين في الميعاد ده', 'العنوان خارج منطقة شغلنا', 'مش هنقدر ننضف النوع ده', 'العميل طلب الإلغاء'];
 
-function Row({ e, label, children }: { e: string; label: string; children: ReactNode }) {
+const pct = (n: number) => `${n.toLocaleString('ar-EG')}٪`;
+const couponText = (c: Coupon) =>
+  c.type === 'percent' ? `خصم ${pct(c.value)}${c.max != null ? ` (بحد أقصى ${money(c.max)})` : ''}` : `خصم ${money(c.value)}`;
+
+// شريط المراحل جوه الهيدر: عرض السعر → مؤكد → الاستلام → التنظيف → جاهز → التوصيل → اتسلّم
+function Stepper({ status }: { status: string }) {
+  const at = stepIndex(status);
+  const all = status === 'completed';
   return (
-    <div className="d-row">
-      <span className="d-ic"><Ico e={e} /></span>
-      <span className="d-label">{label}</span>
-      <span className="d-val">{children}</span>
+    <ol className="od-steps" aria-label="مراحل الطلب">
+      {STEPS.map((s, i) => (
+        <li key={s.key} className={i < at || all ? 'done' : i === at ? 'now' : ''}>
+          <span className="os-dot">{i < at || all ? <Ico e="✓" size={11} /> : null}</span>
+          <span className="os-label">{s.ar}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Line({ label, hint, tone, children }: { label: ReactNode; hint?: ReactNode; tone?: 'ok' | 'accent' | 'muted' | 'strong'; children: ReactNode }) {
+  return (
+    <div className={`bl${tone ? ` ${tone}` : ''}`}>
+      <span className="bl-label">
+        {label}
+        {hint ? <small>{hint}</small> : null}
+      </span>
+      <span className="bl-val">{children}</span>
     </div>
   );
 }
 
-// شريط مراحل الطلب: عرض السعر → مؤكد → الاستلام → التنظيف → جاهز → التوصيل → اتسلّم
-function Stepper({ status }: { status: string }) {
-  const at = stepIndex(status);
+// ===== الحساب: كل جنيه واضح — العميل بيدفع كام، وانت بيفضلك كام =====
+function Bill({ o, onQuote }: { o: Order; onQuote: (() => void) | null }) {
+  if (o.price == null) {
+    return (
+      <section className="od-card bill-empty">
+        <span className="be-ic"><Ico e="🏷" size={22} /></span>
+        <div>
+          <b>لسه مفيش سعر</b>
+          <p>اقرا طلب العميل وابعتله عرض سعر — أول ما يوافق الطلب يتأكد.</p>
+        </div>
+        {onQuote ? <button className="btn primary sm" onClick={onQuote}><Ico e="🏷" /> ابعت عرض</button> : null}
+      </section>
+    );
+  }
+
+  const cancelled = isCancelled(o.status);
+  const price = o.price;
+  const off = Math.min(o.discount, price);
+  const cash = Math.max(price - off, 0);
+  const fee = o.commission;
+  const net = fee != null ? price - fee : null;
+  const settle = fee != null ? Math.round((fee - off) * 100) / 100 : null; // موجب = عليك لتاسكاية · سالب = ليك عند تاسكاية
+  const waiting = isWaiting(o.status);
+  const lastQuote = isNew(o.status);
+
+  const heroLabel = cancelled ? 'الطلب اتلغى — مفيش تحصيل' : waiting ? 'لو العميل وافق هتحصّل منه' : lastQuote ? 'آخر عرض بعته' : 'هتحصّل من العميل كاش';
+
   return (
-    <ol className="stepper" aria-label="مراحل الطلب">
-      {STEPS.map((s, i) => (
-        <li key={s.key} className={i < at || status === 'completed' ? 'done' : i === at ? 'now' : ''}>
-          <span className="sp-dot">{i < at || status === 'completed' ? <Ico e="✓" size={12} /> : null}</span>
-          <span className="sp-label">{s.ar}</span>
-        </li>
-      ))}
-    </ol>
+    <section className={`od-card bill${cancelled ? ' void' : ''}`}>
+      <div className="od-sec"><Ico e="🧾" /> الحساب</div>
+
+      <div className="bill-hero">
+        <span className="bh-label">{heroLabel}</span>
+        <strong className="bh-amount">{money(cancelled ? price : cash)}</strong>
+        {off > 0 && !cancelled ? (
+          <span className="bh-sub">
+            بدل <s>{money(price)}</s> · العميل استخدم كوبون
+          </span>
+        ) : null}
+      </div>
+
+      <div className="bill-block">
+        <Line label="سعر الخدمة" hint={o.quoteNote ? `«${o.quoteNote}»` : undefined}>{money(price)}</Line>
+        {off > 0 ? (
+          <Line tone="accent" label={<>كوبون العميل <em className="tag">على حساب تاسكاية</em></>} hint={o.coupon ? couponText(o.coupon) : undefined}>
+            − {money(off)}
+          </Line>
+        ) : null}
+        <Line tone="strong" label="العميل هيدفع">{money(cash)}</Line>
+      </div>
+
+      {!cancelled ? (
+        <>
+          <div className="bill-split"><span>حسابك انت</span></div>
+          <div className="bill-block">
+            <Line label="هتاخد من العميل كاش">{money(cash)}</Line>
+            {off > 0 ? <Line tone="ok" label="تاسكاية هتعوّضك الكوبون">+ {money(off)}</Line> : null}
+            <Line tone="muted" label={`عمولة تاسكاية${o.commissionRate != null && fee != null ? ` (${pct(o.commissionRate)})` : ''}`}>
+              {fee != null ? `− ${money(fee)}` : 'بتتحسب لما العميل يوافق'}
+            </Line>
+          </div>
+          <div className="bill-net">
+            <span>صافي ليك</span>
+            <strong>{net != null ? money(net) : `${money(price)} ناقص العمولة`}</strong>
+          </div>
+          {settle != null && settle !== 0 ? (
+            <div className={`bill-settle${settle < 0 ? ' in' : ''}`}>
+              <Ico e="⇄" />
+              <span>
+                في التسوية الأسبوعية {settle < 0 ? <>تاسكاية هتحوّلك <b>{money(-settle)}</b></> : <>هتدفع لتاسكاية <b>{money(settle)}</b></>}
+                {off > 0 ? <small> (تعويض الكوبون {money(off)} ناقص العمولة {money(fee)})</small> : null}
+              </span>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+    </section>
   );
 }
 
@@ -63,8 +149,10 @@ export function OrderPanel({ o, initialMode = null, onClose, onDone }: { o: Orde
   const waiting = isWaiting(o.status);
   const cancelled = isCancelled(o.status);
   const done = !next && !canQ && !canCancel(o.status);
+  const st = statusOf(o.status);
   const name = o.customerName ? (contact ? o.customerName : o.customerName.trim().split(/\s+/)[0]) : 'عميل';
   const wa = o.customerPhone ? `https://wa.me/${o.customerPhone.replace(/\D/g, '')}` : null;
+  const fullAddr = o.address ? `${o.address}${o.landmark ? ` — ${o.landmark}` : ''}` : '';
 
   const calc = (q: string, u: string) => {
     const a = toNum(q);
@@ -106,53 +194,61 @@ export function OrderPanel({ o, initialMode = null, onClose, onDone }: { o: Orde
     void run(() => sendQuote(o.id, n, note), 'عرض السعر اتبعت للعميل');
   };
 
-  return (
-    <aside className="drawer" role="dialog" aria-label={`طلب رقم ${o.number}`}>
-      <div className="dr-head">
-        <div className="dr-title">
-          <span className="eyebrow">وصل {ago(o.createdAt)}</span>
-          <h2>
-            طلب <span className="num">#{o.number}</span>
-          </h2>
-          <StatusBadge status={o.status} />
-        </div>
-        <button className="icon-btn" onClick={onClose} aria-label="قفل (Esc)" title="قفل (Esc)">
-          <Ico e="✕" />
-        </button>
-      </div>
+  const qn = toNum(price) > 0 ? toNum(price) : 0;
+  const qOff = couponOff(o.coupon, qn);
 
-      <div className="dr-body">
+  return (
+    <aside className="drawer od" role="dialog" aria-label={`طلب رقم ${o.number}`}>
+      {/* ===== الهيدر: نفس هيدر التطبيق (تدرّج + لمعة) ===== */}
+      <header className="od-hero">
+        <div className="od-top">
+          <div className="od-title">
+            <span className="od-eyebrow"><Ico e="🕒" /> وصل {ago(o.createdAt)}</span>
+            <h2>طلب <span className="num">#{o.number}</span></h2>
+          </div>
+          <button className="od-close" onClick={onClose} aria-label="قفل (Esc)" title="قفل (Esc)">
+            <Ico e="✕" />
+          </button>
+        </div>
+        <div className="od-pills">
+          <span className="od-pill status"><i style={{ background: st.color }} />{st.ar}</span>
+          <span className="od-pill"><Ico e="🧺" />{o.serviceName ?? 'غسيل سجاد'}</span>
+          {o.scheduledAt ? <span className="od-pill"><Ico e="📅" />{dateTime(o.scheduledAt)}</span> : null}
+        </div>
         {cancelled ? (
-          <div className="hint danger">
+          <div className="od-cancelled">
             <Ico e="🚫" />
             <span>{o.status === 'rejected' ? 'الطلب اترفض' : 'الطلب اتلغى'}{o.cancelReason ? ` — ${o.cancelReason}` : ''}</span>
           </div>
         ) : (
           <Stepper status={o.status} />
         )}
+      </header>
 
-        <div className="request-box">
-          <div className="rb-label"><Ico e="📝" /> طلب العميل</div>
-          <p>{o.requestText?.trim() || 'العميل ماكتبش تفاصيل'}</p>
-        </div>
-
+      <div className="od-body">
         {waiting ? (
-          <div className="hint accent">
+          <div className="od-note accent">
             <Ico e="⏳" />
             <span>عرضك ({money(o.price)}) مستني موافقة العميل. لو رفض هيرجعلك بالسبب — وتقدر تبعت عرض بديل دلوقتي.</span>
           </div>
         ) : null}
         {o.quoteRejectReason && canQ ? (
-          <div className="hint danger">
+          <div className="od-note danger">
             <Ico e="⚠" />
             <span>العميل رفض عرض السعر: «{o.quoteRejectReason}»</span>
           </div>
         ) : null}
 
+        {/* ===== طلب العميل ===== */}
+        <section className="od-card od-req">
+          <div className="od-sec"><Ico e="📝" /> العميل كاتب</div>
+          <p>{o.requestText?.trim() || 'العميل ماكتبش تفاصيل'}</p>
+        </section>
+
         {/* ===== عرض السعر ===== */}
         {mode === 'quote' ? (
-          <div className="form-box">
-            <div className="rb-label"><Ico e="🧮" /> عرض سعر</div>
+          <section className="od-card od-form">
+            <div className="od-sec"><Ico e="🧮" /> عرض سعر</div>
             <div className="calc">
               <label className="field">
                 <span>الكمية ({unit})</span>
@@ -165,7 +261,7 @@ export function OrderPanel({ o, initialMode = null, onClose, onDone }: { o: Orde
               </label>
             </div>
             <label className="field total">
-              <span>الإجمالي اللي هيوصل للعميل (جنيه)</span>
+              <span>سعر الخدمة (جنيه)</span>
               <input
                 inputMode="decimal"
                 dir="ltr"
@@ -175,6 +271,18 @@ export function OrderPanel({ o, initialMode = null, onClose, onDone }: { o: Orde
                 placeholder="0"
               />
             </label>
+            {qn > 0 ? (
+              <div className="qp">
+                <Line label="العميل هيشوف سعر">{money(qn)}</Line>
+                {o.coupon ? (
+                  <>
+                    <Line tone="accent" label={<>كوبونه <em className="tag">على حساب تاسكاية</em></>} hint={couponText(o.coupon)}>− {money(qOff)}</Line>
+                    <Line tone="strong" label="هيدفعلك كاش">{money(qn - qOff)}</Line>
+                    <p className="qp-note"><Ico e="🛡" /> تاسكاية هتعوّضك {money(qOff)} في التسوية — فلوسك مش بتتأثر بالكوبون.</p>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
             <label className="field">
               <span>ملاحظة للعميل (اختياري)</span>
               <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثلاً: شامل الاستلام والتوصيل، والسعر النهائي بعد القياس" />
@@ -182,13 +290,13 @@ export function OrderPanel({ o, initialMode = null, onClose, onDone }: { o: Orde
             <p className="muted small">
               {fresh ? 'العميل هيوصله العرض ويوافق أو يرفض.' : 'الطلب هيستنى موافقة العميل على السعر الجديد قبل ما تكمّل.'}
             </p>
-          </div>
+          </section>
         ) : null}
 
         {/* ===== الإلغاء / الرفض ===== */}
         {mode === 'cancel' ? (
-          <div className="form-box danger">
-            <div className="rb-label"><Ico e="🚫" /> {rejecting ? 'سبب الرفض' : 'سبب الإلغاء'}</div>
+          <section className="od-card od-form danger">
+            <div className="od-sec"><Ico e="🚫" /> {rejecting ? 'سبب الرفض' : 'سبب الإلغاء'}</div>
             <div className="chips">
               {REASONS.map((r) => (
                 <button key={r} className={`chip${reason === r ? ' on' : ''}`} onClick={() => setReason(r)}>{r}</button>
@@ -199,74 +307,60 @@ export function OrderPanel({ o, initialMode = null, onClose, onDone }: { o: Orde
               <textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="اكتب السبب" />
             </label>
             <p className="muted small">العميل هيشوف السبب ده.</p>
-          </div>
+          </section>
         ) : null}
 
-        {/* ===== بيانات التواصل: بعد التأكيد بس ===== */}
-        {contact ? (
-          <div className="contact">
-            <div className="rb-label"><Ico e="🛡" /> {o.customerName ?? 'العميل'}</div>
-            {o.customerPhone ? (
-              <div className="contact-phone">
-                <bdi dir="ltr">{localPhone(o.customerPhone)}</bdi>
-                <div className="contact-btns">
-                  <a className="btn ghost sm" href={`tel:${o.customerPhone}`}><Ico e="📞" /> اتصال</a>
-                  {wa ? <a className="btn ghost sm" href={wa} target="_blank" rel="noreferrer"><Ico e="💬" /> واتساب</a> : null}
-                  <button className="btn ghost sm icon-only" onClick={() => copy(localPhone(o.customerPhone!))} title="نسخ الرقم"><Ico e="📄" /></button>
-                </div>
-              </div>
-            ) : null}
-            {o.address ? (
-              <div className="contact-addr">
-                <Ico e="📍" />
-                <span>{o.address}{o.landmark ? ` — ${o.landmark}` : ''}</span>
-                <button className="link-btn" onClick={() => copy(`${o.address}${o.landmark ? ` — ${o.landmark}` : ''}`)}>نسخ</button>
-              </div>
-            ) : null}
-            {o.mapUrl ? (
-              <a className="contact-link" href={o.mapUrl} target="_blank" rel="noreferrer">
-                <Ico e="🗺" /> افتح الموقع على الخريطة
-              </a>
-            ) : null}
-            {!o.customerPhone && !o.address ? <span className="muted small">مفيش بيانات تواصل متسجلة</span> : null}
-          </div>
-        ) : !done ? (
-          <div className="hint">
-            <Ico e="ℹ" />
-            <span>تليفون العميل وعنوانه هيظهروا أول ما يوافق على عرض السعر.</span>
-          </div>
-        ) : null}
+        {/* ===== الحساب ===== */}
+        {mode !== 'quote' ? <Bill o={o} onQuote={canQ && !done ? () => go('quote') : null} /> : null}
 
-        <div className="details">
-          <Row e="👤" label="العميل">{name}</Row>
-          <Row e="🧺" label="الخدمة">{o.serviceName ?? 'غسيل سجاد'}</Row>
-          <Row e="📅" label="الميعاد">{dateTime(o.scheduledAt)}</Row>
-          {!contact && o.distanceKm != null ? <Row e="📍" label="المسافة">على بعد {km(o.distanceKm)}</Row> : null}
-          <Row e="🏷" label="السعر">
-            {o.price != null ? money(o.price) : 'لسه مفيش عرض'}
-            {o.quoteNote ? <small className="muted"> — «{o.quoteNote}»</small> : null}
-          </Row>
-          {o.discount > 0 && o.price != null ? (
+        {/* ===== العميل ===== */}
+        <section className="od-card od-cust">
+          <div className="oc-head">
+            <span className="oc-avatar">{name.trim().charAt(0) || '؟'}</span>
+            <div className="oc-who">
+              <b>{contact ? (o.customerName ?? 'العميل') : name}</b>
+              <small>{contact ? <><Ico e="🛡" size={13} /> بيانات التواصل ظاهرة ليك</> : <><Ico e="🔒" size={13} /> التليفون والعنوان بيظهروا أول ما يوافق على السعر</>}</small>
+            </div>
+            {!contact && o.distanceKm != null ? <span className="oc-dist"><Ico e="📍" />{km(o.distanceKm)}</span> : null}
+          </div>
+          {contact ? (
             <>
-              <Row e="🎟" label="كوبون العميل">− {money(o.discount)}</Row>
-              <Row e="💵" label="هتحصّل من العميل"><b>{money(Math.max(o.price - o.discount, 0))}</b></Row>
+              {o.customerPhone ? (
+                <div className="oc-phone">
+                  <bdi dir="ltr">{localPhone(o.customerPhone)}</bdi>
+                  <div className="oc-btns">
+                    <a className="btn ghost sm" href={`tel:${o.customerPhone}`}><Ico e="📞" /> اتصال</a>
+                    {wa ? <a className="btn ghost sm" href={wa} target="_blank" rel="noreferrer"><Ico e="💬" /> واتساب</a> : null}
+                    <button className="btn ghost sm icon-only" onClick={() => copy(localPhone(o.customerPhone!))} title="نسخ الرقم" aria-label="نسخ الرقم"><Ico e="📄" /></button>
+                  </div>
+                </div>
+              ) : null}
+              {o.address ? (
+                <div className="oc-addr">
+                  <Ico e="📍" />
+                  <span>{fullAddr}</span>
+                  <button className="link-btn" onClick={() => copy(fullAddr)}>نسخ</button>
+                </div>
+              ) : null}
+              {o.mapUrl ? (
+                <a className="oc-map" href={o.mapUrl} target="_blank" rel="noreferrer"><Ico e="🗺" /> افتح الموقع على الخريطة</a>
+              ) : null}
+              {!o.customerPhone && !o.address ? <span className="muted small">مفيش بيانات تواصل متسجلة</span> : null}
             </>
           ) : null}
-          {/* العمولة بتتثبت من السيرفر أول ما الطلب يتقبل — بنعرضها زي ما هي، مابنحسبهاش */}
-          {o.commission != null && !cancelled ? <Row e="🧾" label="عمولة تاسكاية">{money(o.commission)}</Row> : null}
-        </div>
+        </section>
 
         {err ? <div className="alert"><Ico e="⚠" />{err}</div> : null}
       </div>
 
       {/* ===== الإجراءات (ثابتة تحت) ===== */}
       {!done ? (
-        <div className="dr-foot">
+        <div className="od-foot">
           {mode === 'quote' ? (
             <>
               <button className="btn ghost" onClick={() => go(null)} disabled={busy}>رجوع</button>
               <button className="btn primary grow" disabled={busy} onClick={submitQuote}>
-                <Ico e="📨" /> {busy ? 'جاري الإرسال…' : `إرسال العرض${toNum(price) > 0 ? ` · ${money(toNum(price))}` : ''}`}
+                <Ico e="📨" /> {busy ? 'جاري الإرسال…' : `إرسال العرض${qn > 0 ? ` · ${money(qn)}` : ''}`}
               </button>
             </>
           ) : mode === 'cancel' ? (

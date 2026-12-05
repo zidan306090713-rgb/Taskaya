@@ -56,7 +56,7 @@ export default function Dashboard() {
   const week = lastWeek(list);
   const weekMax = Math.max(1, ...week.map((d) => d.n));
   const weekTotal = week.reduce((a, d) => a + d.n, 0);
-  const stages = BOARD.slice(2).map((s) => ({ ...s, n: list.filter((o) => s.statuses.includes(o.status)).length }));
+  const stages = BOARD.slice(2).filter((s) => s.key !== 'done').map((s) => ({ ...s, n: list.filter((o) => s.statuses.includes(o.status)).length }));
   const stageMax = Math.max(1, ...stages.map((s) => s.n));
   const loading = q.isPending;
 

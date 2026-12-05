@@ -23,7 +23,7 @@ export async function fetchOverview(days: number): Promise<Overview> {
   return { ...o, providers: (o.providers ?? []).map((p) => ({ ...p, balance: Number(p.balance) })) };
 }
 
-export type LedgerKind = 'commission' | 'online_earning' | 'settlement' | 'payout' | 'adjustment';
+export type LedgerKind = 'commission' | 'online_earning' | 'settlement' | 'payout' | 'adjustment' | 'coupon_credit';
 export type EntryKind = 'settlement' | 'payout' | 'adjustment';
 export const LEDGER_LABEL: Record<LedgerKind, string> = {
   commission: 'عمولة طلب كاش',
@@ -31,6 +31,7 @@ export const LEDGER_LABEL: Record<LedgerKind, string> = {
   settlement: 'سداد من المغسلة',
   payout: 'تحويل للمغسلة',
   adjustment: 'تسوية يدوية',
+  coupon_credit: 'تعويض كوبون للمغسلة',
 };
 
 export type StatementRow = {

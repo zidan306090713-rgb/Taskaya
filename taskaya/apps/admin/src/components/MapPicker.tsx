@@ -33,9 +33,9 @@ export default function MapPicker({ lat, lng, radiusKm, onPick, disabled }: Prop
   useEffect(() => {
     if (!box.current) return;
     const m = L.map(box.current, { center: DEFAULT_CENTER, zoom: 12, attributionControl: true });
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
       maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> &copy; Esri',
     }).addTo(m);
     m.on('click', (e: L.LeafletMouseEvent) => {
       if (!off.current) pick.current(+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6));

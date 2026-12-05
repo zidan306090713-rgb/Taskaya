@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { SkText } from './Skeleton';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { countPayRequests, fetchPayHistory, METHOD_AR } from '../lib/payments';
@@ -25,7 +26,18 @@ export default function PaymentsTab() {
 
   return (
     <section className="panel pay-tab">
-      {q.isLoading ? <div className="muted">جاري التحميل…</div> : null}
+      {q.isLoading ? (
+        [0, 1, 2, 3].map((i) => (
+          <div key={i} className="pt-row sk-static" aria-busy="true">
+            <span className="pt-ic sk" />
+            <span className="pt-main">
+              <b><SkText w={130 + (i % 2) * 40} /></b>
+              <span className="muted small"><SkText w={160} /></span>
+            </span>
+            <b className="pt-amt"><SkText w={70} /></b>
+          </div>
+        ))
+      ) : null}
       {q.error ? <div className="alert">معرفناش نجيب طلبات السداد</div> : null}
       {!q.isLoading && !rows.length ? <div className="muted">لسه مفيش طلبات سداد من المغاسل</div> : null}
 

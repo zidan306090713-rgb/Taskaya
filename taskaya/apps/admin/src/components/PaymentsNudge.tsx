@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SkText } from './Skeleton';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../lib/auth';
@@ -70,7 +71,22 @@ export function PaymentsReview({ onClose, startId }: { onClose: () => void; star
           <button className="icon-btn" onClick={onClose} aria-label="قفل"><Ico e="✕" /></button>
         </header>
         <div className="drawer-body single">
-          {q.isLoading ? <div className="muted">جاري التحميل…</div> : null}
+          {q.isLoading ? (
+            <div className="pr-card" aria-busy="true">
+              <div className="pr-head">
+                <div className="pr-logo sk" />
+                <div>
+                  <b><SkText w={140} /></b>
+                  <div className="muted small"><SkText w={170} /></div>
+                </div>
+              </div>
+              <div className="pr-proof sk" />
+              <div className="pr-nums">
+                <div><span><SkText w={70} /></span><b><SkText w={90} /></b></div>
+                <div><span><SkText w={70} /></span><b><SkText w={90} /></b></div>
+              </div>
+            </div>
+          ) : null}
           {q.error ? <div className="alert">معرفناش نجيب الطلبات</div> : null}
           {!q.isLoading && !list.length ? <div className="muted">مفيش طلبات مستنية</div> : null}
           {cur ? <ReviewCard key={cur.id} r={cur} onDone={done} /> : null}
@@ -107,7 +123,7 @@ function ReviewCard({ r, onDone }: { r: PayRequest; onDone: () => Promise<void> 
       </div>
 
       <a className="pr-proof" href={img.data ?? undefined} target="_blank" rel="noreferrer">
-        {img.data ? <img src={img.data} alt="صورة التحويل" /> : <span className="muted">{img.isLoading ? 'جاري تحميل الصورة…' : 'الصورة مش متاحة'}</span>}
+        {img.data ? <img src={img.data} alt="صورة التحويل" /> : img.isLoading ? <span className="sk" style={{ alignSelf: 'stretch', justifySelf: 'stretch', minHeight: 160 }} /> : <span className="muted">الصورة مش متاحة</span>}
       </a>
 
       <div className="pr-nums">

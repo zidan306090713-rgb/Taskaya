@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { SkRows } from '../components/Skeleton';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import BookingDrawer from '../components/BookingDrawer';
@@ -110,7 +111,7 @@ export default function Bookings() {
           </thead>
           <tbody>
             {isLoading ? (
-              <tr><td colSpan={8} className="empty">جاري التحميل…</td></tr>
+              <SkRows cols={8} rows={8} />
             ) : shown.length === 0 ? (
               <tr><td colSpan={8} className="empty">مفيش طلبات هنا</td></tr>
             ) : (

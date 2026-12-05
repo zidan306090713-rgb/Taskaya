@@ -859,3 +859,32 @@ button.pt-row:hover { border-color: var(--accent-border); transform: translateY(
 .wk-grow { flex: 1; }
 .wk-acts { display: flex; gap: 6px; flex-wrap: nowrap; }
 .wk-acts .btn { height: 34px; font-size: 12.5px; white-space: nowrap; }
+
+/* ===== هياكل التحميل: نبضة هادية واحدة (1.5 ثانية) — نفس سرعة التطبيق وبوابة المغسلة ===== */
+@keyframes sk-pulse { 50% { opacity: 0.45; } }
+:where(.sk) { display: block; border-radius: 8px; }
+.sk { background: color-mix(in srgb, var(--muted) 18%, transparent); animation: sk-pulse 1.5s ease-in-out infinite; }
+/* سطر جوه نص: بياخد ارتفاع السطر الحقيقي فمفيش نطّة لما الرقم يوصل */
+.sk.sk-txt { display: inline-block; height: 0.8em; vertical-align: middle; border-radius: 6px; max-width: 100%; }
+.sk-line { height: 12px; margin: 6px 0; }
+.sk-line.w40 { width: 40%; } .sk-line.w50 { width: 50%; } .sk-line.w60 { width: 60%; } .sk-line.w80 { width: 80%; }
+.sk-big { height: 28px; width: 55%; margin: 10px 0; }
+.sk-title { height: 30px; width: 220px; margin: 4px 0 22px; }
+.sk-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.sk-row { display: grid; grid-template-columns: 1.2fr 1fr 90px 1fr; gap: 18px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.sk-row:last-child { border-bottom: 0; }
+.sk-pill { width: 80px; height: 22px; border-radius: 999px; }
+.sk-pills { display: flex; gap: 8px; padding: 0 16px 16px; }
+.sk-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.sk-col { flex: 1; display: grid; gap: 2px; }
+.sk-avatar { width: 64px; height: 64px; border-radius: 16px; margin: -32px 16px 6px; }
+.sk-avatar.sm { width: 42px; height: 42px; border-radius: 14px; margin: 0; flex-shrink: 0; }
+.sk-card { padding: 0; overflow: hidden; }
+.sk-card .sk-line { margin-inline: 16px; }
+.sk-cover { height: 110px; border-radius: 0; }
+.sk-ic { width: 34px; height: 34px; border-radius: 11px; flex-shrink: 0; }
+.sk-input { height: 46px; border-radius: 14px; }
+.sk-static { cursor: default !important; pointer-events: none; }
+.sk-static:hover { transform: none !important; border-color: var(--field-border) !important; }
+.chart-skel .bar.a, .chart-skel .bar.b { background: color-mix(in srgb, var(--muted) 18%, transparent); box-shadow: none; animation: sk-pulse 1.5s ease-in-out infinite; }
+.timeline .dot.sk { background: color-mix(in srgb, var(--muted) 18%, transparent); }

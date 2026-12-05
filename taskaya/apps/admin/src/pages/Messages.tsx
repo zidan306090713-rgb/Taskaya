@@ -1,4 +1,4 @@
-import { Skeleton } from '../components/Skeleton';
+import { Skeleton, SkText } from '../components/Skeleton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Ico } from '../components/Ico';
@@ -149,7 +149,9 @@ function PeoplePicker({ value, onChange }: { value: Person[]; onChange: (v: Pers
       <input className="inp" placeholder="ابحث بالاسم أو رقم الموبايل" value={q} onChange={(e) => setQ(e.target.value)} />
       {deb.length >= 2 ? (
         <div className="ms-results">
-          {res.isLoading ? <div className="muted small">جاري البحث…</div> : null}
+          {res.isLoading ? [0, 1].map((i) => (
+            <div key={i} className="ms-result sk-static" aria-busy="true"><SkText w={110} /> <SkText w={90} /></div>
+          )) : null}
           {list.map((p) => (
             <button key={p.id} className="ms-result" onClick={() => onChange([...value, p])}>
               <Ico e="➕" /> <b>{p.full_name || '—'}</b>

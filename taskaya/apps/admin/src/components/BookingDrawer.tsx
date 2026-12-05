@@ -1,4 +1,5 @@
 import { Ico } from './Ico';
+import { SkText } from './Skeleton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../lib/auth';
@@ -212,7 +213,17 @@ export default function BookingDrawer({ b, onClose }: { b: Booking; onClose: () 
           <section className="section">
             <h3>سجل الحالات</h3>
             {history.isLoading ? (
-              <p className="muted">جاري التحميل…</p>
+              <ol className="timeline" aria-busy="true">
+                {[0, 1, 2].map((i) => (
+                  <li key={i}>
+                    <span className="dot sk" />
+                    <div style={{ flex: 1 }}>
+                      <b><SkText w={90 + (i % 2) * 30} /></b>
+                      <div className="muted small"><SkText w={150} /></div>
+                    </div>
+                  </li>
+                ))}
+              </ol>
             ) : (
               <ol className="timeline">
                 {(history.data ?? []).map((h) => (

@@ -1,4 +1,5 @@
 import { useAuth as useAuthPw } from '../lib/auth';
+import { SkText } from './Skeleton';
 import { genPassword, setProviderPassword } from '../lib/newProvider';
 import { Ico } from './Ico';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -304,7 +305,20 @@ function ReviewsSection({ id }: { id: string }) {
   return (
     <section className="section full">
       <h3>التقييمات {data ? `(${data.length})` : ''}</h3>
-      {isLoading ? <p className="muted">جاري التحميل…</p> : null}
+      {isLoading ? (
+        <div className="rv-list" aria-busy="true">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="rv">
+              <div className="rv-top">
+                <SkText w={78} />
+                <b><SkText w={70} /></b>
+                <span className="muted small"><SkText w={90} /></span>
+              </div>
+              <p className="rv-comment"><SkText w={`${70 - i * 12}%`} /></p>
+            </div>
+          ))}
+        </div>
+      ) : null}
       {error ? <div className="alert">تعذّر تحميل التقييمات: {friendlyError(error)}</div> : null}
       {err ? <div className="alert">{err}</div> : null}
       {data && data.length === 0 ? <p className="muted">لسه مفيش تقييمات</p> : null}

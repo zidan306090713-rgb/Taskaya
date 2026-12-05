@@ -1,4 +1,5 @@
 import { Ico } from '../components/Ico';
+import { MiniRowsSkeleton, SkText } from '../components/Skeleton';
 import ServiceRequestsNudge from '../components/ServiceRequestsNudge';
 import PaymentsNudge from '../components/PaymentsNudge';
 import { useQuery } from '@tanstack/react-query';
@@ -111,6 +112,26 @@ function BarChart({ data }: { data: DayPoint[] }) {
               <span className="bar b" style={{ height: `${(d.completed / max) * 100}%` }} />
             </div>
             <span className="chart-x">{i % step === 0 || i === data.length - 1 ? new Date(d.day).getDate() : ''}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// هيكل الرسم لحد ما الأرقام توصل: نفس الأعمدة والارتفاع
+const SK_H = [40, 65, 30, 80, 55, 70, 45];
+function ChartSkeleton({ n }: { n: number }) {
+  return (
+    <div className="chart chart-skel" aria-busy="true">
+      <div className="chart-bars">
+        {Array.from({ length: n }, (_, i) => (
+          <div key={i} className="chart-col">
+            <div className="chart-pair">
+              <span className="bar a" style={{ height: `${SK_H[i % 7]}%` }} />
+              <span className="bar b" style={{ height: `${SK_H[(i + 3) % 7] * 0.6}%` }} />
+            </div>
+            <span className="chart-x" />
           </div>
         ))}
       </div>
@@ -231,7 +252,7 @@ export default function Home() {
   const s = data?.series ?? [];
   const c = data?.counts;
   const m = data?.money;
-  const v = (x: number | undefined, f: (n: number) => string = (n) => nf.format(n)) => (isLoading || x == null ? '…' : f(x));
+  const v = (x: number | undefined, f: (n: number) => string = (n) => nf.format(n)): ReactNode => (isLoading ? <SkText w={72} /> : x == null ? '—' : f(x));
   const period = days === 7 ? '7 أيام' : '30 يوم';
 
   // الطلب بيتجاب لوحده لما تدوس عليه
@@ -319,7 +340,9 @@ export default function Home() {
             </h3>
             {data?.quotes_late ? <span className="badge t-red">{data.quotes_late} عدّى عليها أكتر من {LATE_QUOTE_HOURS} ساعات</span> : null}
           </div>
-          {data && !data.quotes.length ? (
+          {isLoading ? (
+            <MiniRowsSkeleton rows={3} />
+          ) : data && !data.quotes.length ? (
             <div className="all-good">
               <span><Ico e="🎉" /></span>
               <b>كل الطلبات اتبعتلها عرض سعر</b>
@@ -343,7 +366,9 @@ export default function Home() {
           </div>
           <PaymentsNudge />
           <ServiceRequestsNudge />
-          {data && !data.needs.length ? (
+          {isLoading ? (
+            <MiniRowsSkeleton rows={3} />
+          ) : data && !data.needs.length ? (
             <div className="all-good">
               <span><Ico e="🎉" /></span>
               <b>كله تمام</b>
@@ -365,7 +390,9 @@ export default function Home() {
             <h3><Ico e="🏆" /> أحسن المغاسل <span className="muted small">({period})</span></h3>
             {can('providers') ? <button className="mini" onClick={() => nav('/providers')}>كل المغاسل</button> : null}
           </div>
-          {data && !data.top_laundries.length ? (
+          {isLoading ? (
+            <MiniRowsSkeleton rows={5} logo />
+          ) : data && !data.top_laundries.length ? (
             <p className="muted small">مفيش مغاسل معتمدة لسه</p>
           ) : (
             <div className="mini-list">
@@ -389,7 +416,7 @@ export default function Home() {
               ) : null}
             </div>
           </div>
-          {s.length ? <BarChart data={s} /> : <div className="chart-empty muted">{isLoading ? 'جاري التحميل…' : 'مفيش بيانات'}</div>}
+          {s.length ? <BarChart data={s} /> : isLoading ? <ChartSkeleton n={days} /> : <div className="chart-empty muted">مفيش بيانات</div>}
         </section>
       </div>
 

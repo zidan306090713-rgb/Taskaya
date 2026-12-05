@@ -1,6 +1,6 @@
-import { Skeleton } from '../components/Skeleton';
+import { Skeleton, SkRows, SkText } from '../components/Skeleton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { Ico } from '../components/Ico';
 import PaymentsTab, { PayCount } from '../components/PaymentsTab';
 import { useAuth } from '../lib/auth';
@@ -21,7 +21,7 @@ function BalanceTag({ v }: { v: number }) {
     : <span className="badge t-green">ليه {money(-v)}</span>;
 }
 
-function Kpi({ icon, label, value, sub, tone }: { icon: string; label: string; value: string; sub?: string; tone?: 'red' | 'green' }) {
+function Kpi({ icon, label, value, sub, tone }: { icon: string; label: string; value: ReactNode; sub?: string; tone?: 'red' | 'green' }) {
   return (
     <div className={`card cm-kpi${tone ? ` ${tone}` : ''}`}>
       <div className="cm-kpi-top"><Ico e={icon} /> {label}</div>
@@ -82,11 +82,11 @@ export default function Commission() {
       {error ? <div className="alert">تعذّر التحميل: {rpcError(error)}</div> : null}
 
       <div className="cm-kpis">
-        <Kpi icon="💰" label={`العمولة في آخر ${days} يوم`} value={money(data?.commission)}
+        <Kpi icon="💰" label={`العمولة في آخر ${days} يوم`} value={isLoading ? <SkText w={110} /> : money(data?.commission)}
           sub={data ? `${data.bookings} طلب · إجمالي ${money(data.volume)}` : undefined} />
-        <Kpi icon="⏳" label="مديونيات لسه متدفعتش" value={money(data?.debt_total)} tone="red" />
-        <Kpi icon="💵" label="مستحقات لازم تتحوّل" value={money(data?.owed_total)} tone="green" />
-        <Kpi icon="✅" label={`اتسدد في آخر ${days} يوم`} value={money(data?.settled)} />
+        <Kpi icon="⏳" label="مديونيات لسه متدفعتش" value={isLoading ? <SkText w={110} /> : money(data?.debt_total)} tone="red" />
+        <Kpi icon="💵" label="مستحقات لازم تتحوّل" value={isLoading ? <SkText w={110} /> : money(data?.owed_total)} tone="green" />
+        <Kpi icon="✅" label={`اتسدد في آخر ${days} يوم`} value={isLoading ? <SkText w={110} /> : money(data?.settled)} />
       </div>
 
       {tabs}
@@ -96,13 +96,13 @@ export default function Commission() {
           <div className="toolbar">
             <input className="inp search" placeholder="ابحث باسم المغسلة" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
-          {isLoading ? <Skeleton kind="table" /> : null}
           {!isLoading && shown.length === 0 ? <div className="card muted">مفيش مغاسل هنا</div> : null}
-          {shown.length ? (
+          {shown.length || isLoading ? (
             <div className="card cm-scroll">
               <table className="cm-table">
                 <thead><tr><th>المغسلة</th><th>الرصيد</th><th>آخر حركة</th></tr></thead>
                 <tbody>
+                  {isLoading ? <SkRows cols={3} rows={8} /> : null}
                   {shown.map((p) => (
                     <tr key={p.id} className="cm-row" onClick={() => setOpenP(p)}>
                       <td><b>{p.name}</b></td>
@@ -191,16 +191,15 @@ function WeekTab({ onStatement }: { onStatement: (p: BalanceRow) => void }) {
       {error ? <div className="alert">تعذّر التحميل: {rpcError(error)}</div> : null}
 
       <div className="cm-kpis">
-        <Kpi icon="💰" label="عمولة الأسبوع" value={money(sum((r) => r.commission))}
+        <Kpi icon="💰" label="عمولة الأسبوع" value={isLoading ? <SkText w={110} /> : money(sum((r) => r.commission))}
           sub={data ? `${sum((r) => r.orders_done)} طلب اتسلّم · مبيعات ${money(sum((r) => r.sales))}` : undefined} />
-        <Kpi icon="🎟️" label="كوبونات على تاسكاية" value={money(-sum((r) => r.coupon_credit))} tone="green" />
-        <Kpi icon="✅" label="اتدفع" value={money(-sum((r) => r.paid))} />
-        <Kpi icon="⏳" label="الباقي على المغاسل" value={money(sum((r) => Math.max(r.closing, 0)))} tone="red" />
+        <Kpi icon="🎟️" label="كوبونات على تاسكاية" value={isLoading ? <SkText w={110} /> : money(-sum((r) => r.coupon_credit))} tone="green" />
+        <Kpi icon="✅" label="اتدفع" value={isLoading ? <SkText w={110} /> : money(-sum((r) => r.paid))} />
+        <Kpi icon="⏳" label="الباقي على المغاسل" value={isLoading ? <SkText w={110} /> : money(sum((r) => Math.max(r.closing, 0)))} tone="red" />
       </div>
 
-      {isLoading ? <Skeleton kind="table" /> : null}
       {data && rows.length === 0 ? <div className="card muted">مفيش حركات في الأسبوع ده</div> : null}
-      {rows.length ? (
+      {rows.length || isLoading ? (
         <div className="card cm-scroll">
           <table className="cm-table">
             <thead>
@@ -211,6 +210,7 @@ function WeekTab({ onStatement }: { onStatement: (p: BalanceRow) => void }) {
               </tr>
             </thead>
             <tbody>
+              {isLoading ? <SkRows cols={10} rows={6} /> : null}
               {rows.map((r) => (
                 <Fragment key={r.provider_id}>
                   <tr>
@@ -367,14 +367,14 @@ function Statement({ p, onBack }: { p: BalanceRow; onBack: () => void }) {
 
       <h3 className="cm-title"><Ico e="📋" /> كشف الحساب</h3>
       {error ? <div className="alert">تعذّر التحميل: {rpcError(error)}</div> : null}
-      {isLoading ? <Skeleton kind="table" /> : null}
       {data && data.length === 0 ? <div className="card muted">مفيش حركات لسه</div> : null}
-      {data?.length ? (
+      {data?.length || isLoading ? (
         <div className="card cm-scroll">
           <table className="cm-table">
             <thead><tr><th>التاريخ</th><th>الحركة</th><th>المبلغ</th><th>الرصيد بعدها</th></tr></thead>
             <tbody>
-              {data.map((r) => (
+              {isLoading ? <SkRows cols={4} rows={6} /> : null}
+              {(data ?? []).map((r) => (
                 <tr key={r.id}>
                   <td className="muted small">{fmtDate(r.created_at)}</td>
                   <td>

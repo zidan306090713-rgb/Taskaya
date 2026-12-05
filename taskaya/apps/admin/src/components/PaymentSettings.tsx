@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FieldsSkeleton } from './Skeleton';
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { useAuth } from '../lib/auth';
 import { fetchPaySettings, savePaySettings, type PaySettings as S } from '../lib/payments';
@@ -39,8 +40,8 @@ export default function PaymentSettings() {
         <h3><Ico e="💵" /> بيانات التحويل</h3>
         <span className="muted small">بتظهر للمغاسل في صفحة "سداد المديونية"</span>
       </div>
-      {q.isLoading ? <div className="muted">جاري التحميل…</div> : null}
-      <fieldset className="page-fs" disabled={!canEdit}>
+      {q.isLoading ? <FieldsSkeleton n={4} /> : null}
+      <fieldset className="page-fs" disabled={!canEdit} hidden={q.isLoading}>
         <label className="field">
           <span><Ico e="📱" /> رقم فودافون كاش</span>
           <input dir="ltr" inputMode="tel" value={f.vodafone_cash ?? ''} onChange={set('vodafone_cash')} placeholder="010xxxxxxxx" />

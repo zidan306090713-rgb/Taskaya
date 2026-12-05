@@ -34,6 +34,17 @@ const WEB_GLASS =
 const WEB_BTN = Platform.OS === 'web' ? ({ backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' } as any) : null;
 const NO_OUTLINE = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null;
 
+// "بكرة" / "يوم الخميس 12/6" — أرقام لاتيني زي باقي التطبيق
+function backText(d: Date): string {
+  const day0 = new Date(); day0.setHours(0, 0, 0, 0);
+  const that = new Date(d); that.setHours(0, 0, 0, 0);
+  const diff = Math.round((that.getTime() - day0.getTime()) / 86_400_000);
+  if (diff <= 0) return tr('النهارده', 'today');
+  if (diff === 1) return tr('بكرة', 'tomorrow');
+  const wd = d.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', { weekday: 'long' });
+  return tr(`يوم ${wd} ${d.getDate()}/${d.getMonth() + 1}`, `on ${wd} ${d.getDate()}/${d.getMonth() + 1}`);
+}
+
 /** كارت زجاجي بنفس قيم ProviderRow (طبقة الـ blur مقصوصة لوحدها عشان اللوجو يقدر يطلع برّه الكارت) */
 function Glass({ style, radius = 18, children }: { style?: StyleProp<ViewStyle>; radius?: number; children?: ReactNode }) {
   const { c } = useTheme();
@@ -123,11 +134,25 @@ export default function ProviderScreen() {
 
   const p = data?.profile;
   if (!p) {
+    // السيرفر رد ومفيش بروفايل = المغسلة اتوقفت أو مش موجودة (مش هنفضل نحمّل على طول)
+    const gone = !failed && data != null && data.services != null;
     return (
       <View style={[{ flex: 1, paddingTop: insets.top + 70, paddingHorizontal: 16 }, hide]}>
         <Stack.Screen options={{ headerShown: false }} />
         {backBtn}
-        {failed ? <Text style={styles.muted}>{tr('تعذّر التحميل، حاول تاني', 'Could not load, please try again')}</Text> : <PageSkeleton />}
+        {gone ? (
+          <View style={styles.goneWrap}>
+            <Ionicons name="storefront-outline" size={34} color={c.accentText} />
+            <Text style={styles.goneTitle}>{tr('المغسلة دي مش متاحة', 'This laundry is not available')}</Text>
+            <Pressable onPress={back} style={[styles.goneBtn, NO_OUTLINE]} accessibilityRole="button">
+              <Text style={styles.goneBtnText}>{tr('رجوع', 'Go back')}</Text>
+            </Pressable>
+          </View>
+        ) : failed ? (
+          <Text style={styles.muted}>{tr('تعذّر التحميل، حاول تاني', 'Could not load, please try again')}</Text>
+        ) : (
+          <PageSkeleton />
+        )}
       </View>
     );
   }
@@ -136,12 +161,19 @@ export default function ProviderScreen() {
   const coverUri = p.cover_url ?? null;
   const logoUri = p.logo_url ?? null;
   const svcName = (s: ProviderSvc) => (lang === 'ar' ? s.services.name_ar : s.services.name_en);
-  const priceOf = (s: ProviderSvc) => (s.pricing_model === 'custom_quote' ? tr('حسب العرض', 'Custom quote') : `${s.base_price} ${tr('ج.م', 'EGP')}`);
+  const unit = unitText(p.price_unit);
+  const priceOf = (s: ProviderSvc) =>
+    s.pricing_model === 'custom_quote' || s.base_price == null ? tr('حسب العرض', 'Custom quote') : `${s.base_price} ${tr('ج.م', 'EGP')}${unit ? ` ${unit}` : ''}`;
   const chosen = services?.find((x) => x.id === sel) ?? null;
+  // نفس سعر كارت الرئيسية: price_from، ولو مش متسجل نرجع لسعر الخدمة
+  const firstPriced = services?.find((x) => x.pricing_model !== 'custom_quote' && x.base_price != null);
+  const priceFrom = p.price_from ?? firstPriced?.base_price ?? null;
+  const isNew = !p.rating_count;
   const open = isOpen(p);
+  const awayDate = !open && p.away_until && Date.parse(p.away_until) > Date.now() ? new Date(p.away_until) : null;
   const BG = c.isDark ? '#060D20' : '#F4F6FA';
   const mapUrl = p.latitude != null && p.longitude != null ? `https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}` : null;
-  const hasInfo = p.price_from != null || !!p.hours || !!p.business_address || !!mapUrl || !!p.how_it_works;
+  const hasInfo = priceFrom != null || !!p.hours || !!p.business_address || !!mapUrl || !!p.how_it_works;
 
   const book = () => {
     if (!chosen || !open) return;
@@ -151,7 +183,7 @@ export default function ProviderScreen() {
       pricing_model: chosen.pricing_model,
       base_price: chosen.base_price,
       estimated_duration_minutes: chosen.estimated_duration_minutes,
-      provider_profiles: { business_name: p.business_name, is_available: p.is_available, away_until: p.away_until ?? null },
+      provider_profiles: { business_name: p.business_name, is_available: p.is_available, away_until: p.away_until ?? null, hours: p.hours ?? null },
       services: chosen.services,
     });
     router.push(`/booking/${chosen.id}`);
@@ -210,14 +242,20 @@ export default function ProviderScreen() {
 
             {/* ===== صف الإحصائيات ===== */}
             <View style={styles.stats}>
-              {stat('star', '#F59E0B', Number(p.rating_avg).toFixed(1), `${p.rating_count} ${tr('تقييم', 'reviews')}`)}
-              <View style={styles.statDiv} />
-              {stat('briefcase', c.accent, services ? String(services.length) : '–', tr('خدمات', 'services'))}
+              {isNew
+                ? stat('sparkles', '#F59E0B', tr('جديدة', 'New'), tr('لسه بدون تقييم', 'No reviews yet'))
+                : stat('star', '#F59E0B', Number(p.rating_avg).toFixed(1), `${p.rating_count} ${tr('تقييم', 'reviews')}`)}
               <View style={styles.statDiv} />
               {open
                 ? stat('ellipse', '#22C55E', tr('متاح', 'Open'), tr('دلوقتي', 'now'))
                 : stat('moon', '#94A3B8', tr('مش متاح', 'Away'), tr('حاليًا', 'now'))}
             </View>
+            {awayDate ? (
+              <View style={styles.away}>
+                <Ionicons name="moon" size={14} color="#FFFFFF" />
+                <Text style={styles.awayText}>{`${tr('راجعة', 'Back')} ${backText(awayDate)}`}</Text>
+              </View>
+            ) : null}
             {p.is_verified ? (
               <View style={styles.verified}>
                 <Ionicons name="shield-checkmark" size={13} color={c.accentText} />
@@ -229,11 +267,11 @@ export default function ProviderScreen() {
           {/* ===== بيانات المغسلة: المكان + المواعيد + السعر + إزاي بنشتغل ===== */}
           {hasInfo ? (
             <Glass radius={24} style={styles.info}>
-              {p.price_from != null ? (
+              {priceFrom != null ? (
                 <InfoRow icon="pricetag-outline" label={tr('السعر', 'Price')}>
                   <Text style={styles.infoVal}>
                     {tr('يبدأ من ', 'From ')}
-                    <Text style={styles.infoStrong}>{p.price_from} {tr('ج.م', 'EGP')}</Text> {unitText(p.price_unit)}
+                    <Text style={styles.infoStrong}>{priceFrom} {tr('ج.م', 'EGP')}</Text> {unit}
                   </Text>
                   <Text style={styles.infoHint}>{tr('السعر النهائي بيتحدد بعد المعاينة والقياس', 'Final price is set after measuring')}</Text>
                 </InfoRow>
@@ -263,7 +301,9 @@ export default function ProviderScreen() {
           ) : null}
 
           <View style={{ height: 16 }} />
-          {services ? (
+          {services && services.length === 0 ? (
+            <Text style={styles.muted}>{tr('المغسلة دي مش بتستقبل طلبات دلوقتي', 'This laundry is not taking orders right now')}</Text>
+          ) : services && services.length === 1 ? null : services ? (
             services.map((s) => {
               const on = sel === s.id;
               const pricing = PRICING[s.pricing_model] ? (lang === 'ar' ? PRICING[s.pricing_model].ar : PRICING[s.pricing_model].en) : null;
@@ -302,10 +342,9 @@ export default function ProviderScreen() {
       </ScrollView>
 
       {backBtn}
-      {floatBtn('end', 'heart-outline', tr('المفضلة', 'Favorite'))}
 
       <StickyBar
-        label={!open ? tr('المغسلة مش متاحة حاليًا', 'This laundry is unavailable now') : chosen ? svcName(chosen) : tr('اختار خدمة', 'Pick a service')}
+        label={!open ? tr('المغسلة مش متاحة حاليًا', 'This laundry is unavailable now') : chosen ? (services && services.length > 1 ? svcName(chosen) : p.business_name) : services && services.length === 0 ? tr('مفيش طلبات دلوقتي', 'Not taking orders') : tr('اختار نوع الغسيل', 'Pick a wash type')}
         value={open && chosen ? priceOf(chosen) : null}
         title={open ? tr('اطلب دلوقتي', 'Order now') : tr('مش متاحة حاليًا', 'Unavailable')}
         onPress={book}
@@ -318,6 +357,12 @@ export default function ProviderScreen() {
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     muted: { fontFamily: fonts.regular, color: c.textSecondary, textAlign: 'center' },
+    goneWrap: { alignItems: 'center', gap: 12, marginTop: 40 },
+    goneTitle: { fontFamily: fonts.bold, fontSize: 17, color: c.text, textAlign: 'center' },
+    goneBtn: { paddingHorizontal: 22, paddingVertical: 10, borderRadius: 999, backgroundColor: c.accent },
+    goneBtnText: { fontFamily: fonts.semibold, fontSize: 14, color: '#FFFFFF' },
+    away: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: 6, marginTop: 12, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999, backgroundColor: '#64748B' },
+    awayText: { fontFamily: fonts.semibold, fontSize: 13, color: '#FFFFFF' },
     center: { alignItems: 'center', justifyContent: 'center' },
     cover: { width: '100%', overflow: 'hidden', backgroundColor: c.accentSoft },
     float: {

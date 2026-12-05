@@ -57,8 +57,9 @@ export function ProviderRow({ p, height }: { p: P; height: number }) {
               </LinearGradient>
             )}
             <View style={styles.rating}>
-              <Ionicons name="star" size={12} color="#F59E0B" />
-              <Text style={styles.ratingText}>{p.rating_avg.toFixed(1)}</Text>
+              {/* لسه محدش قيّمها: "جديدة" بدل 0.0 */}
+              <Ionicons name={p.rating_count ? 'star' : 'sparkles'} size={12} color="#F59E0B" />
+              <Text style={styles.ratingText}>{p.rating_count ? Number(p.rating_avg).toFixed(1) : tr('جديدة', 'New')}</Text>
             </View>
           </View>
 

@@ -113,6 +113,15 @@ export default function Home() {
     return true;
   }
   const [noLoc, setNoLoc] = useState(false);
+  // الشبكة فشلت: نعيد الطلب من غير كاش
+  const retry = () => {
+    getLaundries({ force: true })
+      .then((l) => {
+        setLaundries(l);
+        setLoadErr(false);
+      })
+      .catch(() => setLoadErr(true));
+  };
   const askLocation = async () => setNoLoc(!(await loadWithLocation(true)));
 
   const results = useMemo(() => {
@@ -204,6 +213,12 @@ export default function Home() {
                       ? tr('مقدرناش نجيب المغاسل، اتأكد من النت وحاول تاني', "Couldn't load laundries, check your connection")
                       : tr('لسه مفيش مغاسل هنا', 'No laundries here yet')}
                 </Text>
+                {loadErr && !searching ? (
+                  <Pressable onPress={retry} style={styles.retry} accessibilityRole="button">
+                    <Ionicons name="refresh" size={16} color="#FFFFFF" />
+                    <Text style={styles.retryText}>{tr('حاول تاني', 'Try again')}</Text>
+                  </Pressable>
+                ) : null}
               </View>
             ) : null}
             {(list ?? []).map((p) => (
@@ -293,4 +308,6 @@ const makeStyles = (c: Palette) =>
       borderColor: c.accentBorder,
     },
     empty: { fontFamily: fonts.regular, color: c.textSecondary, textAlign: 'center' },
+    retry: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 18, paddingVertical: 9, borderRadius: 999, backgroundColor: c.accent },
+    retryText: { fontFamily: fonts.semibold, fontSize: 13.5, color: '#FFFFFF' },
   });

@@ -16,10 +16,11 @@ select
   coalesce((select prosrc like '%review_status%' from pg_proc where proname = 'app_provider' limit 1), false)            as m043_applied,
   to_regclass('public.customer_reviews') is not null                                                                    as m044_applied,
   to_regprocedure('public.provider_reviews(uuid,integer)') is not null                                                  as m045_applied,
-  to_regprocedure('public.laundry_orders_page(integer,timestamp with time zone)') is not null                           as m046_applied;
+  to_regprocedure('public.laundry_orders_page(integer,timestamp with time zone)') is not null                           as m046_applied,
+  to_regprocedure('public.laundry_orders_search(text)') is not null                                                    as m047_applied;
 ```
 
-المتوقع في الآخر: `suspended | true | true | true | true | true | true | true`.
+المتوقع في الآخر: `suspended | true | true | true | true | true | true | true | true`.
 أي حاجة `false` (أو `approved` في أول عمود) → شغّلها في الخطوة بتاعتها تحت. اللي `true` اتخطاها.
 
 ---
@@ -107,7 +108,20 @@ select
 
 ---
 
-## 7) Deploy (مرة واحدة)
+## 7) 047 — بحث البوابة في كل الطلبات + العدد الحقيقي للمنتهي
+
+شغّل `047_portal_search_closed_count.sql` (لازم بعد 046). اختبار:
+
+```sql
+select
+  to_regprocedure('public.laundry_orders_search(text)') is not null                                   as has_search,
+  (select prosrc like '%closed_count%' from pg_proc where proname = 'laundry_orders_page' limit 1)     as page_has_closed_count;
+-- المتوقع: true | true
+```
+
+---
+
+## 8) Deploy (مرة واحدة)
 
 ```bash
 npx supabase functions deploy send-push --no-verify-jwt   # نص push "قيّم المغسلة ⭐"
@@ -117,7 +131,7 @@ npx supabase functions deploy send-push --no-verify-jwt   # نص push "قيّم 
 
 ---
 
-## 8) جرّب على الموبايل / البوابة
+## 9) جرّب على الموبايل / البوابة
 
 **الجزء 1 — عرض المغاسل**
 - [ ] افتح لينك مغسلة موقوفة (مثلًا "برمجة") → "المغسلة دي مش متاحة" + رجوع (مش تحميل على طول).
@@ -143,4 +157,6 @@ npx supabase functions deploy send-push --no-verify-jwt   # نص push "قيّم 
 - [ ] اسحب لتحت في الرئيسية / طلباتي / الكوينز → بيحدّث.
 - [ ] البوابة: عمود "اتسلّم" فيه 20 + "تحميل المزيد" (لو عندك أكتر)؛ أرقام الرئيسية (إيراد الشهر + الأسبوع) صح.
 - [ ] البوابة: سيب التاب دقيقتين وارجع → الطلبات بس اللي بتتحدث.
+- [ ] البوابة: ابحث برقم طلب قديم (مش متحمّل) أو اسم عميل قديم → يظهر، ويتفتح.
+- [ ] البوابة: رقم عمود/تاب "منتهية وملغية" = العدد الحقيقي، حتى لو المتحمّل 20 بس.
 - [ ] البوابة: ارفع لوجو PNG شفاف وغلاف كبير → يترفعوا ويظهروا كويس (اللوجو من غير خلفية سودا).

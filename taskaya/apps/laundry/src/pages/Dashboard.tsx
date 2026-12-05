@@ -17,7 +17,7 @@ const sameMonth = (iso: string) => {
 };
 
 // عدد الطلبات اللي وصلت كل يوم في آخر ٧ أيام (النهارده آخر عمود)
-function lastWeek(list: Order[]) {
+function lastWeek(list: Order[], counts?: number[]) {
   const days: { label: string; full: string; n: number }[] = [];
   const start = new Date();
   start.setHours(0, 0, 0, 0);
@@ -26,7 +26,7 @@ function lastWeek(list: Order[]) {
     d.setDate(d.getDate() - i);
     const next = new Date(d);
     next.setDate(d.getDate() + 1);
-    const n = list.filter((o) => {
+    const n = counts && counts.length === 7 ? counts[6 - i] : list.filter((o) => {
       const t = new Date(o.createdAt).getTime();
       return t >= d.getTime() && t < next.getTime();
     }).length;
@@ -44,16 +44,17 @@ export default function Dashboard() {
   const { data: me } = useLaundry();
   const q = useOrders();
   const ledger = useLedger();
-  const list = q.data ?? [];
+  const list = q.data?.list ?? [];
+  const stats = q.data?.stats ?? null; // من السيرفر (046) — من غير ما نحمّل كل التاريخ
 
   const by = (tab: string) => list.filter((o) => statusOf(o.status).tab === tab);
   const fresh = by('new').sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt));
   const waiting = by('waiting');
   const active = by('active');
   const doneMonth = list.filter((o) => o.status === 'completed' && sameMonth(o.updatedAt));
-  const revenue = doneMonth.reduce((a, o) => a + (o.price ?? 0), 0);
+  const revenue = stats ? stats.monthRevenue : doneMonth.reduce((a, o) => a + (o.price ?? 0), 0);
   const balance = (ledger.data ?? []).reduce((a, r) => a + r.amount, 0);
-  const week = lastWeek(list);
+  const week = lastWeek(list, stats?.week);
   const weekMax = Math.max(1, ...week.map((d) => d.n));
   const weekTotal = week.reduce((a, d) => a + d.n, 0);
   const stages = BOARD.slice(2).filter((s) => s.key !== 'done').map((s) => ({ ...s, n: list.filter((o) => s.statuses.includes(o.status)).length }));

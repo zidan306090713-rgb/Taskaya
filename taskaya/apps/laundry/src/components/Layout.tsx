@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useUid } from '../lib/auth';
 import { signOut, updateLaundry } from '../lib/data';
@@ -25,7 +25,7 @@ export default function Layout() {
   const { data: me } = useLaundry();
   const { data: orders } = useOrders();
   const [switching, setSwitching] = useState(false);
-  const fresh = (orders ?? []).filter((o) => statusOf(o.status).tab === 'new').length;
+  const fresh = (orders?.list ?? []).filter((o) => statusOf(o.status).tab === 'new').length;
 
   const logout = async () => {
     await signOut();
@@ -115,7 +115,10 @@ export default function Layout() {
       </header>
 
       <main className="main">
-        <Outlet />
+        {/* الصفحة بتتحمّل لوحدها (lazy) — الهيكل والقايمة بيفضلوا ظاهرين */}
+        <Suspense fallback={<div className="page"><div className="card card-skel" /></div>}>
+          <Outlet />
+        </Suspense>
       </main>
 
       <nav className="bottom-nav">

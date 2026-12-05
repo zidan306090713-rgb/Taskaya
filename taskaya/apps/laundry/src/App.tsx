@@ -1,22 +1,27 @@
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
 import { useAuth } from './lib/auth';
-import Dashboard from './pages/Dashboard';
-import Login from './pages/Login';
-import Orders from './pages/Orders';
-import Profile from './pages/Profile';
-import WalletPage from './pages/Wallet';
+
+// كل صفحة في ملف لوحدها: المتصفح بيحمّل الصفحة اللي فاتحها بس
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Login = lazy(() => import('./pages/Login'));
+const Orders = lazy(() => import('./pages/Orders'));
+const Profile = lazy(() => import('./pages/Profile'));
+const WalletPage = lazy(() => import('./pages/Wallet'));
+
+const Splash = () => <div className="splash"><div className="spinner" /></div>;
 
 function RequireLaundry({ children }: { children: ReactNode }) {
   const { loading, session } = useAuth();
-  if (loading) return <div className="splash"><div className="spinner" /></div>;
+  if (loading) return <Splash />;
   if (!session) return <Navigate to="/login" replace />;
   return children;
 }
 
 export default function App() {
   return (
+    <Suspense fallback={<Splash />}>
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<RequireLaundry><Layout /></RequireLaundry>}>
@@ -27,5 +32,6 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   );
 }

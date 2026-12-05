@@ -10,7 +10,7 @@ const METHOD_AR: Record<PayMethod, string> = { vodafone_cash: 'فودافون ك
 
 export function useMyPayments() {
   const uid = useUid();
-  return useQuery({ queryKey: ['payments', uid], queryFn: () => getMyPayments(uid!), enabled: !!uid });
+  return useQuery({ queryKey: ['payments', uid], queryFn: () => getMyPayments(uid!), enabled: !!uid, refetchOnWindowFocus: false });
 }
 
 // ===== صفحة السداد: رقم التحويل + المبلغ + صورة التحويل =====
@@ -18,7 +18,7 @@ export function PayDebt({ balance, onBack }: { balance: number; onBack: () => vo
   const uid = useUid();
   const qc = useQueryClient();
   const toast = useToast();
-  const info = useQuery({ queryKey: ['pay-info'], queryFn: getPayInfo, staleTime: 5 * 60_000 });
+  const info = useQuery({ queryKey: ['pay-info'], queryFn: getPayInfo, staleTime: 5 * 60_000, refetchOnWindowFocus: false });
   const owed = Math.max(Math.round(balance * 100) / 100, 0);
   const [amount, setAmount] = useState(owed > 0 ? String(owed) : '');
   const [method, setMethod] = useState<PayMethod>('vodafone_cash');

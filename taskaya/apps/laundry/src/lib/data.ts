@@ -211,6 +211,29 @@ export async function getOrders(): Promise<Order[]> {
   return ((data ?? []) as RawOrder[]).map(toOrder);
 }
 
+// ===== صفحات الطلبات (046): الطلبات المفتوحة كلها + المنتهية 20 20 =====
+export const ORDERS_PAGE = 20;
+export type OrderStats = { monthRevenue: number; week: number[] }; // week: 7 أرقام، النهارده آخرهم
+export type OrdersPage = { orders: Order[]; hasMore: boolean; nextBefore: string | null; stats: OrderStats | null };
+
+export async function getOrdersPage(before: string | null): Promise<OrdersPage> {
+  const { data, error } = await supabase.rpc('laundry_orders_page', { p_limit: ORDERS_PAGE, p_before: before });
+  if (error) {
+    // السيرفر لسه من غير 046: نرجع للطريقة القديمة (كل الطلبات مرة واحدة)
+    if (!before && (error.code === 'PGRST202' || /laundry_orders_page/.test(error.message))) {
+      return { orders: await getOrders(), hasMore: false, nextBefore: null, stats: null };
+    }
+    throw new Error(error.message);
+  }
+  const d = data as { orders: RawOrder[] | null; has_more: boolean; next_before: string | null; stats: { month_revenue: number | string; week: number[] } | null };
+  return {
+    orders: (d.orders ?? []).map(toOrder),
+    hasMore: !!d.has_more,
+    nextBefore: d.next_before,
+    stats: d.stats ? { monthRevenue: Number(d.stats.month_revenue ?? 0), week: (d.stats.week ?? []).map(Number) } : null,
+  };
+}
+
 function orderError(m: string): string {
   if (m.includes('NOT_YOURS') || m.includes('NOT_ALLOWED')) return 'الطلب ده مش بتاعك';
   if (m.includes('REASON_REQUIRED')) return 'اكتب السبب';

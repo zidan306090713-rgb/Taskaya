@@ -37,7 +37,13 @@ export default function Orders() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const q = useOrders();
-  const list = q.data ?? [];
+  const list = q.data?.list ?? [];
+  // "تحميل المزيد": طلبات منتهية أقدم (20 في المرة)
+  const more = q.hasNextPage ? (
+    <button className="btn ghost sm load-more" onClick={() => void q.fetchNextPage()} disabled={q.isFetchingNextPage}>
+      {q.isFetchingNextPage ? <Ico e="⌛" className="spin" /> : <Ico e="⬇" />} تحميل المزيد
+    </button>
+  ) : null;
 
   const tab = (TABS.some((t) => t.key === params.get('tab')) ? params.get('tab') : 'new') as TabKey;
   const view = 'board' as View; // لوحة الشغل بس — القايمة بتظهر بس وقت البحث
@@ -85,7 +91,7 @@ export default function Orders() {
   // بعد أي إجراء في التفاصيل: نجيب الطلبات من جديد ونروح للتبويب اللي الطلب بقى فيه
   const afterAction = async () => {
     const r = await q.refetch();
-    const o = r.data?.find((x) => x.id === openId);
+    const o = r.data?.list.find((x) => x.id === openId);
     if (o && view === 'list' && !s) setTab(statusOf(o.status).tab);
   };
 
@@ -192,6 +198,7 @@ export default function Orders() {
                   {items.map((o) => (
                     <OrderCard key={o.id} compact {...cardProps(o)} />
                   ))}
+                  {col.key === 'done' ? more : null}
                 </div>
               </section>
             );
@@ -210,6 +217,7 @@ export default function Orders() {
           {shown.map((o) => (
             <OrderCard key={o.id} {...cardProps(o)} />
           ))}
+          {s || tab === 'done' ? more : null}
         </div>
       )}
 

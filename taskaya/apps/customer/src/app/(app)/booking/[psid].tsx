@@ -13,6 +13,7 @@ import { StickyBar } from '@/components/ui/StickyBar';
 import { BookingSuccess } from '@/components/BookingSuccess';
 import { CouponField, couponErrText } from '@/components/coupons/CouponField';
 import { isRTL, lang, tr } from '@/i18n';
+import { getMyCoords } from '@/lib/location';
 import {
   Address, Area, forgetProvider, getAreas, getMyAddresses, getProviderService, invalidateAddresses, invalidateBookings,
   isOpen, peekAddresses, peekAreas, peekProviderService, ServiceOption,
@@ -116,9 +117,12 @@ export default function Booking() {
   const [headH, setHeadH] = useState(230);
   const key = useRef<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [svcFailed, setSvcFailed] = useState(false);
   const [sentNote, setSentNote] = useState('');
   const addrReady = addrId !== undefined && (addrId !== 'new' || (!!areaId && !!street.trim()));
-  const allDone = dayIdx !== undefined && hour !== undefined && addrReady;
+  // تفاصيل السجاد إجباري: المغسلة محتاجة تعرف عدد القطع وأحجامها قبل ما تيجي
+  const detailsOk = details.trim().length >= 5;
+  const allDone = dayIdx !== undefined && hour !== undefined && addrReady && detailsOk;
   const [pop] = useState(() => new A2.Value(0));
   useEffect(() => {
     if (!allDone) return;
@@ -128,8 +132,17 @@ export default function Booking() {
     ]).start();
   }, [allDone, pop]);
 
+  const loadSvc = () => {
+    setSvcFailed(false);
+    getProviderService(psid)
+      .then(setSvc)
+      .catch(() => setSvcFailed(true));
+  };
   useEffect(() => {
-    getProviderService(psid).then(setSvc);
+    loadSvc();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [psid]);
+  useEffect(() => {
     getAreas().then(setAreas);
     getMyAddresses(uid).then((a) => {
       setAddresses(a);
@@ -152,14 +165,24 @@ export default function Booking() {
     i === 0 ? tr('النهارده', 'Today') : i === 1 ? tr('بكرة', 'Tomorrow') : d.toLocaleDateString(locale(), { weekday: 'short' });
   const onBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const onHeadLayout = (e: LayoutChangeEvent) => setHeadH(e.nativeEvent.layout.height);
-  const title = tr('احجز خدمتك', 'Book a service');
+  const title = tr('اطلب غسيل سجادك', 'Order a carpet wash');
 
   if (!svc) {
     return (
       <View style={{ flex: 1 }}>
         <Stack.Screen options={{ headerShown: false }} />
         <View style={[styles.inner, { paddingTop: headH + 16 }]}>
-          <PageSkeleton />
+          {svcFailed ? (
+            <View style={styles.failWrap}>
+              <Ionicons name="cloud-offline-outline" size={30} color={c.accentText} />
+              <Text style={styles.failText}>{tr('مقدرناش نجيب بيانات المغسلة، اتأكد من النت', "Couldn't load the laundry, check your connection")}</Text>
+              <Pressable onPress={loadSvc} style={styles.failBtn} accessibilityRole="button">
+                <Text style={styles.failBtnText}>{tr('حاول تاني', 'Try again')}</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <PageSkeleton />
+          )}
         </View>
         <Head c={c} styles={styles} title={title} onBack={onBack} onLayout={onHeadLayout} />
       </View>
@@ -178,10 +201,11 @@ export default function Booking() {
       ? tr('السعر النهائي بعد المعاينة', 'Final after inspection')
       : tr('هيوصلك عرض سعر توافق عليه', "You'll approve a quote");
   const addrDone = addrId !== undefined && (addrId !== 'new' || (!!areaId && !!street.trim()));
-  const filled = (dayIdx !== undefined ? 1 : 0) + (hour !== undefined ? 1 : 0) + (addrDone ? 1 : 0);
+  const filled = (dayIdx !== undefined ? 1 : 0) + (hour !== undefined ? 1 : 0) + (addrDone ? 1 : 0) + (detailsOk ? 1 : 0);
+  const hours = svc.provider_profiles.hours?.trim() || null;
 
   const open = isOpen(svc.provider_profiles);
-  const closedMsg = tr('مقدم الخدمة مش متاح حاليًا، جرّب مقدم تاني أو ارجع بعدين', 'This provider is unavailable right now. Try another provider or come back later.');
+  const closedMsg = tr('المغسلة مش متاحة دلوقتي، جرّب مغسلة تانية أو ارجع بعدين', 'This laundry is unavailable right now. Try another laundry or come back later.');
 
   const submit = async () => {
     setError('');
@@ -190,13 +214,19 @@ export default function Booking() {
     if (dayIdx === undefined || hour === undefined) return setError(tr('اختار اليوم والوقت', 'Pick a day and time'));
     if (addrId === undefined) return setError(tr('اختار العنوان', 'Pick an address'));
     if (addrId === 'new' && (!areaId || !street.trim())) return setError(tr('أكمل بيانات العنوان', 'Complete the address'));
+    if (!detailsOk) return setError(tr('اكتب عندك كام سجادة وأحجامها تقريبًا', 'Tell us how many carpets and their rough sizes'));
     setLoading(true);
 
     let address_id = addrId;
     if (addrId === 'new') {
+      // موقع الجهاز مع العنوان (عشان المسافة تتحسب للعميل وللمغسلة). لو رفض الإذن بنحفظ من غيره
+      const at = await getMyCoords(true);
       const { data, error: addrErr } = await supabase
         .from('addresses')
-        .insert({ customer_id: uid, label: tr('عنوان', 'Address'), area_id: areaId, street: street.trim(), building: building.trim() || null })
+        .insert({
+          customer_id: uid, label: tr('عنوان', 'Address'), area_id: areaId, street: street.trim(), building: building.trim() || null,
+          ...(at ? { latitude: at.lat, longitude: at.lng } : null),
+        })
         .select('id')
         .single();
       if (addrErr || !data) {
@@ -282,6 +312,12 @@ export default function Booking() {
             );
           })}
         </View>
+        {hours ? (
+          <View style={styles.hoursRow}>
+            <Ionicons name="time-outline" size={14} color={c.textSecondary} />
+            <Text style={styles.hoursText}>{`${tr('مواعيد المغسلة', 'Laundry hours')}: ${hours}`}</Text>
+          </View>
+        ) : null}
 
         {/* ===== Address ===== */}
         <Sec>{tr('العنوان', 'Address')}</Sec>
@@ -321,7 +357,7 @@ export default function Booking() {
           value={details}
           onChangeText={setDetails}
           multiline
-          placeholder={tr('اكتب أي تفاصيل تساعد مقدم الخدمة...', 'Add any details for the provider...')}
+          placeholder={tr('عندك كام سجادة وأحجامها تقريبًا؟', 'How many carpets, and their rough sizes?')}
           placeholderTextColor={c.placeholder}
           selectionColor={c.accent}
           style={[styles.card, styles.textarea, CARD_FROST, { textAlign: isRTL ? 'right' : 'left' }, WEB ? ({ direction: isRTL ? 'rtl' : 'ltr' } as any) : null]}
@@ -345,7 +381,7 @@ export default function Booking() {
         <View style={styles.sumBox}>
           <View style={styles.sumRing}>
             <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.sumIcon}>
-              <Ionicons name="construct" size={20} color="#FFFFFF" />
+              <Ionicons name="water" size={20} color="#FFFFFF" />
             </LinearGradient>
           </View>
           <View style={{ flex: 1 }}>
@@ -358,9 +394,9 @@ export default function Booking() {
           </View>
         </View>
         <View style={styles.stepsRow}>
-          <Text style={styles.stepTxt}>{allDone ? tr('جاهز للتأكيد ✓', 'Ready to confirm ✓') : tr(`خطوة ${filled + 1} من 3`, `Step ${filled + 1} of 3`)}</Text>
+          <Text style={styles.stepTxt}>{allDone ? tr('جاهز للتأكيد ✓', 'Ready to confirm ✓') : tr(`خطوة ${filled + 1} من 4`, `Step ${filled + 1} of 4`)}</Text>
           <A2.View style={[styles.steps, { transform: [{ scaleY: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 2.2] }) }] }]}>
-            {[1, 2, 3].map((i) => (
+            {[1, 2, 3, 4].map((i) => (
               <StepBar key={i} on={i <= filled} done={allDone} />
             ))}
           </A2.View>
@@ -382,8 +418,17 @@ export default function Booking() {
 
 const makeStyles = (c: Palette) => {
   const android = Platform.OS === 'android';
+  const extra = {
+    failWrap: { alignItems: 'center' as const, gap: 12, marginTop: 30 },
+    failText: { fontFamily: fonts.regular, fontSize: 14, color: c.textSecondary, textAlign: 'center' as const },
+    failBtn: { paddingHorizontal: 22, paddingVertical: 10, borderRadius: 999, backgroundColor: c.accent },
+    failBtnText: { fontFamily: fonts.semibold, fontSize: 14, color: '#FFFFFF' },
+    hoursRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6, marginTop: 10, paddingHorizontal: 4 },
+    hoursText: { flex: 1, fontFamily: fonts.semibold, fontSize: 12.5, color: c.textSecondary },
+  };
   const glassBg = c.isDark ? (android ? c.card : 'rgba(255,255,255,0.06)') : android ? 'rgba(255,255,255,0.86)' : 'rgba(255,255,255,0.72)';
   return StyleSheet.create({
+    ...extra,
     inner: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 16 },
 
     // header

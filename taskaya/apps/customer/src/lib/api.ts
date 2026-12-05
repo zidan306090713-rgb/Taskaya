@@ -283,7 +283,7 @@ export type ServiceOption = {
   pricing_model: PricingModel;
   base_price: number | null;
   estimated_duration_minutes: number | null;
-  provider_profiles: { business_name: string; is_available?: boolean; away_until?: string | null };
+  provider_profiles: { business_name: string; is_available?: boolean; away_until?: string | null; hours?: string | null };
   services: { name_ar: string; name_en: string };
 };
 
@@ -291,12 +291,14 @@ const psStore = new Map<string, Entry<ServiceOption | null>>();
 
 export function getProviderService(id: string): Promise<ServiceOption | null> {
   return cached(psStore, id, PROVIDER_TTL, async () => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('provider_services')
-      .select('id, provider_id, pricing_model, base_price, estimated_duration_minutes, provider_profiles(business_name, logo_url, cover_url, is_available, away_until), services(name_ar, name_en)')
+      .select('id, provider_id, pricing_model, base_price, estimated_duration_minutes, provider_profiles(business_name, logo_url, cover_url, is_available, away_until, hours), services(name_ar, name_en)')
       .eq('id', id)
       .single();
-    return data as unknown as ServiceOption | null;
+    // بنرمي الخطأ بدل ما نخزّن null في الكاش، عشان "حاول تاني" تعيد الطلب فعلًا
+    if (error || !data) throw error ?? new Error('NOT_FOUND');
+    return data as unknown as ServiceOption;
   });
 }
 

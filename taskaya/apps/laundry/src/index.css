@@ -970,3 +970,20 @@ kbd { min-width: 22px; height: 22px; padding: 0 6px; display: inline-grid; place
 .pay-badge.rejected { background: var(--danger-soft); color: var(--danger); }
 .chip.pay-chip, .chip.pay-chip.on { border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent-text); font-weight: 800; }
 @media (max-width: 820px) { .pay-foot { bottom: calc(96px + env(safe-area-inset-bottom)); } }
+
+/* ===== التقييم في الاتجاهين (044) ===== */
+.stars { display: inline-flex; gap: 2px; color: #F59E0B; vertical-align: -2px; }
+.cr-chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: #B45309; background: rgba(245,158,11,0.14); white-space: nowrap; }
+.cr-chip small { font-weight: 600; opacity: .8; }
+.cr-chip.new { color: var(--muted); background: var(--accent-soft); font-weight: 700; }
+.od-rate { display: grid; gap: 10px; }
+.od-rate .rv { display: grid; gap: 4px; }
+.od-rate .rv p { margin: 0; font-weight: 600; line-height: 1.7; color: var(--muted); }
+.rate-form { display: grid; gap: 10px; }
+.rate-stars { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.rate-stars button { display: inline-flex; padding: 2px; border: 0; background: none; color: var(--field-border); cursor: pointer; transition: transform .12s ease, color .12s ease; }
+.rate-stars button.on { color: #F59E0B; }
+.rate-stars button:hover { transform: scale(1.12); }
+.rate-word { margin-inline-start: 8px; font-size: 13px; font-weight: 800; color: var(--muted); }
+.oc-rate { display: inline-flex; align-items: center; margin-inline-start: 4px; padding: 0 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800; color: #B45309; background: rgba(245,158,11,0.14); }
+[data-theme="dark"] .cr-chip:not(.new), [data-theme="dark"] .oc-rate { color: #FBBF24; }

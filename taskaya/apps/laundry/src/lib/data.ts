@@ -91,6 +91,13 @@ export type Order = {
   address: string | null; // null لحد ما الطلب يتقبل
   landmark: string | null;
   mapUrl: string | null;
+  // التقييم في الاتجاهين (migration 044)
+  reviewRating: number | null; // العميل قيّمك كام على الطلب ده
+  reviewComment: string | null;
+  myRating: number | null; // انت قيّمت العميل كام
+  myComment: string | null;
+  customerRating: number | null; // متوسط تقييم المغاسل للعميل ده (null = محدش قيّمه)
+  customerRatingCount: number;
 };
 
 // كوبون العميل: نفس coupon_discount() في الداتابيز (migration 040)
@@ -139,6 +146,12 @@ type RawOrder = {
     longitude: number | null;
   } | null;
   distance_km: number | null;
+  review_rating?: number | null;
+  review_comment?: string | null;
+  my_rating?: number | null;
+  my_comment?: string | null;
+  customer_rating_avg?: number | string | null;
+  customer_rating_count?: number | null;
 };
 
 const num = (v: unknown) => (v == null || v === '' ? null : Number(v));
@@ -182,6 +195,12 @@ function toOrder(b: RawOrder): Order {
     address,
     landmark: a?.notes ?? null,
     mapUrl: lat != null && lng != null ? `https://www.google.com/maps?q=${lat},${lng}` : null,
+    reviewRating: num(b.review_rating),
+    reviewComment: b.review_comment?.trim() || null,
+    myRating: num(b.my_rating),
+    myComment: b.my_comment?.trim() || null,
+    customerRating: b.customer_rating_count ? num(b.customer_rating_avg) : null,
+    customerRatingCount: Number(b.customer_rating_count ?? 0),
   };
 }
 
@@ -205,6 +224,16 @@ function orderError(m: string): string {
   if (m.includes('QUOTE_NOT_ALLOWED')) return 'مينفعش تبعت عرض سعر للطلب ده دلوقتي';
   if (/fetch|network/i.test(m)) return 'مفيش اتصال بالنت، حاول تاني';
   return 'حصلت مشكلة، حاول تاني';
+}
+
+// المغسلة بتقيّم العميل بعد التسليم (مرة واحدة). العميل مش بيشوف التقييم — المغاسل التانية بتشوف المتوسط بس
+export async function rateCustomer(orderId: string, rating: number, comment: string): Promise<string | null> {
+  if (!(rating >= 1 && rating <= 5)) return 'اختار من 1 لـ 5 نجوم';
+  const { error } = await supabase.rpc('rate_customer', { p_booking: orderId, p_rating: rating, p_comment: comment.trim() || null });
+  if (!error) return null;
+  if (error.message.includes('ALREADY_RATED')) return 'انت قيّمت العميل ده على الطلب ده قبل كده';
+  if (error.message.includes('NOT_COMPLETED')) return 'تقدر تقيّم العميل بعد ما الطلب يتسلّم';
+  return orderError(error.message);
 }
 
 // بيرجّع null لو تمام، أو رسالة الخطأ بالعربي

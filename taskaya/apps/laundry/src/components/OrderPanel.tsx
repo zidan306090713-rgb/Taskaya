@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useUid } from '../lib/auth';
-import { cancelOrder, couponOff, sendQuote, setOrderStatus, type Coupon, type Order } from '../lib/data';
+import { cancelOrder, couponOff, rateCustomer, sendQuote, setOrderStatus, type Coupon, type Order } from '../lib/data';
 import { ago, dateTime, km, localPhone, money, toNum } from '../lib/format';
 import { useLaundry } from '../lib/queries';
 import { canCancel, canQuote, cancelStatusFor, isCancelled, isNew, isWaiting, NEXT, statusOf, stepIndex, STEPS } from '../lib/status';
 import { useToast } from '../lib/toast';
 import { Ico } from './Ico';
+import { CustomerRatingChip, RateCustomerForm, Stars } from './Rating';
 
 type Mode = null | 'quote' | 'cancel';
 
@@ -321,6 +322,7 @@ export function OrderPanel({ o, initialMode = null, onClose, onDone }: { o: Orde
               <b>{contact ? (o.customerName ?? 'العميل') : name}</b>
               <small>{contact ? <><Ico e="🛡" size={13} /> بيانات التواصل ظاهرة ليك</> : <><Ico e="🔒" size={13} /> التليفون والعنوان بيظهروا أول ما يوافق على السعر</>}</small>
             </div>
+            <CustomerRatingChip avg={o.customerRating} count={o.customerRatingCount} />
             {!contact && o.distanceKm != null ? <span className="oc-dist"><Ico e="📍" />{km(o.distanceKm)}</span> : null}
           </div>
           {contact ? (
@@ -349,6 +351,32 @@ export function OrderPanel({ o, initialMode = null, onClose, onDone }: { o: Orde
             </>
           ) : null}
         </section>
+
+        {/* ===== التقييم في الاتجاهين — بعد التسليم بس ===== */}
+        {o.status === 'completed' ? (
+          <section className="od-card od-rate">
+            <div className="od-sec"><Ico e="⭐" /> التقييم</div>
+            {o.reviewRating != null ? (
+              <div className="rv">
+                <span>العميل قيّمك <Stars value={o.reviewRating} /></span>
+                {o.reviewComment ? <p>«{o.reviewComment}»</p> : null}
+              </div>
+            ) : (
+              <span className="muted small">العميل لسه ماقيّمكش على الطلب ده.</span>
+            )}
+            {o.myRating != null ? (
+              <div className="rv">
+                <span>انت قيّمت العميل <Stars value={o.myRating} /></span>
+                {o.myComment ? <p>«{o.myComment}»</p> : null}
+              </div>
+            ) : (
+              <>
+                <b>قيّم العميل</b>
+                <RateCustomerForm busy={busy} onSubmit={(r, cm) => void run(() => rateCustomer(o.id, r, cm), 'تقييمك اتحفظ — شكرًا')} />
+              </>
+            )}
+          </section>
+        ) : null}
 
         {err ? <div className="alert"><Ico e="⚠" />{err}</div> : null}
       </div>

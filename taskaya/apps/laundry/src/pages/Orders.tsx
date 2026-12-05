@@ -279,6 +279,7 @@ function OrderCard({ o, selected, busy, compact, onOpen, onQuote, onNext }: Card
               </>
             ) : money(o.price)}
           </span>
+          {o.status === 'completed' && o.myRating == null ? <span className="oc-rate" title="افتح الطلب وقيّم العميل">قيّم العميل</span> : null}
         </div>
         {isNew ? (
           <button className="quick primary" onClick={stop(onQuote)}>

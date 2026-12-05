@@ -7,7 +7,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import { useUid } from '../lib/auth';
 import { setOrderStatus, type Order } from '../lib/data';
 import { ago, dateTime, km, money } from '../lib/format';
-import { useOrders } from '../lib/queries';
+import { useOrderSearch, useOrders } from '../lib/queries';
 import { BOARD, NEXT, statusOf, TABS, type TabKey } from '../lib/status';
 import { useToast } from '../lib/toast';
 
@@ -66,10 +66,17 @@ export default function Orders() {
   const openOrder = (id: string, quote = false) => patch({ open: id, quote: quote ? '1' : null });
   const close = () => patch({ open: null, quote: null });
 
+  const closedTotal = q.data?.stats?.closedCount ?? null; // العدد الحقيقي للمنتهي (047) — وإلا اللي متحمّل
   const counts = Object.fromEntries(TABS.map((t) => [t.key, list.filter((o) => statusOf(o.status).tab === t.key).length])) as Record<TabKey, number>;
+  if (closedTotal != null) counts.done = closedTotal;
   const s = norm(search);
-  const shown = s ? list.filter((o) => matches(o, s)).sort(sortFor('done')) : list.filter((o) => statusOf(o.status).tab === tab).sort(sortFor(tab));
-  const open = list.find((o) => o.id === openId) ?? null;
+  // من حرفين: البحث على السيرفر في كل الطلبات (047)؛ قبلها أو لو السيرفر قديم: في اللي متحمّل بس
+  const found = useOrderSearch(search);
+  const remote = search.trim().length >= 2 && found.data ? found.data : null;
+  const shown = s
+    ? (remote ?? list.filter((o) => matches(o, s))).sort(sortFor('done'))
+    : list.filter((o) => statusOf(o.status).tab === tab).sort(sortFor(tab));
+  const open = list.find((o) => o.id === openId) ?? remote?.find((o) => o.id === openId) ?? null;
   const cur = TABS.find((t) => t.key === tab)!;
 
   // اختصارات: / للبحث · R للتحديث · Esc يقفل التفاصيل
@@ -90,6 +97,7 @@ export default function Orders() {
 
   // بعد أي إجراء في التفاصيل: نجيب الطلبات من جديد ونروح للتبويب اللي الطلب بقى فيه
   const afterAction = async () => {
+    void qc.invalidateQueries({ queryKey: ['orders-search', uid] });
     const r = await q.refetch();
     const o = r.data?.list.find((x) => x.id === openId);
     if (o && view === 'list' && !s) setTab(statusOf(o.status).tab);
@@ -190,7 +198,7 @@ export default function Orders() {
                 <div className="col-head">
                   <i />
                   <b>{col.ar}</b>
-                  <span className="count">{items.length.toLocaleString('ar-EG')}</span>
+                  <span className="count">{(col.key === 'done' && closedTotal != null ? closedTotal : items.length).toLocaleString('ar-EG')}</span>
                 </div>
                 <div className="col-body">
                   {q.isPending ? <div className="card card-skel sm" /> : null}
@@ -217,7 +225,7 @@ export default function Orders() {
           {shown.map((o) => (
             <OrderCard key={o.id} {...cardProps(o)} />
           ))}
-          {s || tab === 'done' ? more : null}
+          {(s && !remote) || (!s && tab === 'done') ? more : null}
         </div>
       )}
 

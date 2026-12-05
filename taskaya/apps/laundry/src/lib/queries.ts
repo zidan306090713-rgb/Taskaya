@@ -1,6 +1,7 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { useUid } from './auth';
-import { getLaundry, getLedger, getOrdersPage, type LaundryEdit, type Laundry, type Order, type OrderStats, type OrdersPage } from './data';
+import { getLaundry, getLedger, getOrdersPage, searchOrders, type LaundryEdit, type Laundry, type Order, type OrderStats, type OrdersPage } from './data';
 
 // نفس الـ queryKey في كل الصفحات → طلب واحد للسيرفر والكل بيشارك نفس البيانات.
 // الصفحة الأولى = كل المفتوح + آخر 20 منتهي + أرقام الرئيسية. "تحميل المزيد" = 20 منتهي أقدم.
@@ -20,6 +21,25 @@ export function useOrders() {
     },
     enabled: !!uid,
     refetchOnWindowFocus: true,
+  });
+}
+
+// البحث في كل الطلبات على السيرفر: من حرفين، بعد ما يبطّل كتابة بـ 300ms
+export function useOrderSearch(text: string) {
+  const uid = useUid();
+  const q = text.trim();
+  const [debounced, setDebounced] = useState(q);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(q), 300);
+    return () => clearTimeout(t);
+  }, [q]);
+  return useQuery({
+    queryKey: ['orders-search', uid, debounced],
+    queryFn: () => searchOrders(debounced),
+    enabled: !!uid && debounced.length >= 2,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
   });
 }
 

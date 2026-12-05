@@ -211,9 +211,19 @@ export async function getOrders(): Promise<Order[]> {
   return ((data ?? []) as RawOrder[]).map(toOrder);
 }
 
+// ===== البحث في كل الطلبات (047) — حتى القديمة اللي مش متحمّلة. null = السيرفر لسه من غير 047
+export async function searchOrders(q: string): Promise<Order[] | null> {
+  const { data, error } = await supabase.rpc('laundry_orders_search', { p_q: q });
+  if (error) {
+    if (error.code === 'PGRST202' || /laundry_orders_search/.test(error.message)) return null;
+    throw new Error(error.message);
+  }
+  return ((data ?? []) as RawOrder[]).map(toOrder);
+}
+
 // ===== صفحات الطلبات (046): الطلبات المفتوحة كلها + المنتهية 20 20 =====
 export const ORDERS_PAGE = 20;
-export type OrderStats = { monthRevenue: number; week: number[] }; // week: 7 أرقام، النهارده آخرهم
+export type OrderStats = { monthRevenue: number; week: number[]; closedCount: number | null }; // week: 7 أرقام، النهارده آخرهم · closedCount (047)
 export type OrdersPage = { orders: Order[]; hasMore: boolean; nextBefore: string | null; stats: OrderStats | null };
 
 export async function getOrdersPage(before: string | null): Promise<OrdersPage> {
@@ -225,12 +235,14 @@ export async function getOrdersPage(before: string | null): Promise<OrdersPage> 
     }
     throw new Error(error.message);
   }
-  const d = data as { orders: RawOrder[] | null; has_more: boolean; next_before: string | null; stats: { month_revenue: number | string; week: number[] } | null };
+  const d = data as { orders: RawOrder[] | null; has_more: boolean; next_before: string | null; stats: { month_revenue: number | string; week: number[]; closed_count?: number | string | null } | null };
   return {
     orders: (d.orders ?? []).map(toOrder),
     hasMore: !!d.has_more,
     nextBefore: d.next_before,
-    stats: d.stats ? { monthRevenue: Number(d.stats.month_revenue ?? 0), week: (d.stats.week ?? []).map(Number) } : null,
+    stats: d.stats
+      ? { monthRevenue: Number(d.stats.month_revenue ?? 0), week: (d.stats.week ?? []).map(Number), closedCount: d.stats.closed_count == null ? null : Number(d.stats.closed_count) }
+      : null,
   };
 }
 

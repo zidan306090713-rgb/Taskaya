@@ -19,7 +19,7 @@ export default function Providers() {
   const [params, setParams] = useSearchParams();
   const [tab, setTabState] = useState<Tab>(params.get('tab') === 'services' ? 'services' : 'all');
   const [q, setQ] = useState('');
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(() => params.get('open'));
   const [adding, setAdding] = useState(false);
   const [noLoc, setNoLoc] = useState(false);
   const canEdit = useAuth().can('providers', true);

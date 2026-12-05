@@ -807,3 +807,36 @@ button.pt-row:hover { border-color: var(--accent-border); transform: translateY(
 .rv-stars .ico.on { color: #F59E0B; fill: #F59E0B; }
 .rv-toggle { margin-inline-start: auto; }
 .rv-comment { margin: 6px 0 0; font-size: 14px; white-space: pre-wrap; }
+
+/* ===== رئيسية المغاسل (المرحلة د) ===== */
+.dash-grid-b { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+.q-ic, .need-ic { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex-shrink: 0; background: rgba(245, 158, 11, 0.14); color: #d97706; }
+.q-row.late { border-color: rgba(239, 68, 68, 0.45); background: color-mix(in srgb, #ef4444 6%, var(--surface)); }
+.q-row.late .q-ic { background: rgba(239, 68, 68, 0.14); color: #ef4444; }
+.q-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.late-txt { color: #ef4444; font-weight: 800; }
+.need-row.k-quote_wait .need-ic { background: rgba(139, 92, 246, 0.14); color: #7c3aed; }
+.need-row.k-stuck .need-ic { background: rgba(239, 68, 68, 0.12); color: #ef4444; }
+.need-row.k-bad_review .need-ic { background: rgba(245, 158, 11, 0.16); color: #d97706; }
+.need-row.k-debt .need-ic { background: rgba(34, 197, 94, 0.14); color: #16a34a; }
+.need-row.k-no_location .need-ic { background: var(--accent-soft); color: var(--accent-text); }
+.mini-row.static, .top-l.static { cursor: default; }
+.mini-row.static:hover { transform: none; border-color: var(--field-border); }
+.top-l { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 16px; text-align: start; color: inherit; font: inherit; cursor: pointer; background: var(--surface); border: 1px solid var(--field-border); transition: border-color 0.15s, transform 0.15s; }
+.top-l:not(.static):hover { border-color: var(--accent); transform: translateX(-2px); }
+.top-l .plogo { border-width: 2px; border-radius: 13px; box-shadow: none; }
+.top-stars { display: flex; align-items: center; gap: 4px; margin: 2px 0; color: #e5a800; font-size: 13px; }
+.top-stars b { color: var(--ink); }
+@media (max-width: 800px) { .dash-grid-b { grid-template-columns: 1fr; } }
+.dash-grid-b { align-items: start; }
+/* ترتيب الرئيسية: مربعات متساوية (المرحلة د) */
+.dash-grid, .dash-grid-b { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+.dash-grid > .panel, .dash-grid-b > .panel { display: flex; flex-direction: column; height: 460px; }
+.dash-grid > .panel > *, .dash-grid-b > .panel > * { flex-shrink: 0; }
+.dash-grid > .panel > .mini-list, .dash-grid-b > .panel > .mini-list { flex: 1 1 0; min-height: 0; max-height: none; overflow-y: auto; padding-inline-end: 4px; scrollbar-width: thin; }
+.dash-grid-b > .panel > .chart { flex: 1 1 0; min-height: 0; height: auto; }
+@media (max-width: 800px) {
+  .dash-grid, .dash-grid-b { grid-template-columns: 1fr; }
+  .dash-grid > .panel, .dash-grid-b > .panel { height: auto; max-height: 520px; }
+  .dash-grid-b > .panel > .chart { height: 240px; flex: none; }
+}

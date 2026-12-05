@@ -246,6 +246,12 @@ export default function ProviderScreen() {
                 ? stat('sparkles', '#F59E0B', tr('جديدة', 'New'), tr('لسه بدون تقييم', 'No reviews yet'))
                 : stat('star', '#F59E0B', Number(p.rating_avg).toFixed(1), `${p.rating_count} ${tr('تقييم', 'reviews')}`)}
               <View style={styles.statDiv} />
+              {priceFrom != null ? (
+                <>
+                  {stat('pricetag', c.accent, `${priceFrom} ${tr('ج.م', 'EGP')}`, `${tr('يبدأ من', 'From')}${unit ? ` ${unit}` : ''}`)}
+                  <View style={styles.statDiv} />
+                </>
+              ) : null}
               {open
                 ? stat('ellipse', '#22C55E', tr('متاح', 'Open'), tr('دلوقتي', 'now'))
                 : stat('moon', '#94A3B8', tr('مش متاح', 'Away'), tr('حاليًا', 'now'))}

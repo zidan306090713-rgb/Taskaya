@@ -234,7 +234,7 @@ function AddressForm({
         </View>
         <PremiumInput
           labelInside
-          label={tr('علامة مميزة / ملاحظات للفني', 'Landmark / notes for the technician')}
+          label={tr('علامة مميزة / ملاحظات للمندوب', 'Landmark / notes for the driver')}
           icon="chatbox-ellipses-outline"
           value={notes}
           onChangeText={setNotes}

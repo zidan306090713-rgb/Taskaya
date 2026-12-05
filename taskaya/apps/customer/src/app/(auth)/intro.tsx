@@ -22,22 +22,22 @@ type Slide = { icon: Icon; title: [string, string]; body: [string, string]; chip
 
 const SLIDES: Slide[] = [
   {
-    icon: 'grid',
-    title: ['كل خدماتك في مكان واحد', 'All your services in one place'],
-    body: ['سباكة وكهربا وتنضيف وأكتر، من مقدّمي خدمة موثوقين في العاشر من رمضان.', 'Plumbing, electrical, cleaning and more, from trusted providers in 10th of Ramadan City.'],
-    chips: [['water-outline', 'سباكة', 'Plumbing'], ['flash-outline', 'كهربا', 'Electrical'], ['sparkles-outline', 'تنضيف', 'Cleaning']],
+    icon: 'home',
+    title: ['بنستلم سجادك من البيت', 'We pick up your carpets'],
+    body: ['اختار مغسلة قريبة منك والميعاد اللي يناسبك، ومندوب المغسلة هييجي ياخد السجاد من باب البيت.', 'Pick a laundry near you and a time that suits you. Their driver collects the carpets from your door.'],
+    chips: [['location-outline', 'قريبة منك', 'Near you'], ['time-outline', 'ميعادك', 'Your time'], ['star-outline', 'تقييمات', 'Ratings']],
   },
   {
-    icon: 'calendar',
-    title: ['احجز في ثواني', 'Book in seconds'],
-    body: ['اختار مقدّم الخدمة والميعاد اللي يناسبك، ولو الشغل محتاج معاينة هيوصلك عرض سعر توافق عليه الأول.', 'Pick a provider and a time that suits you. If the job needs a look first, you get a price quote to approve.'],
-    chips: [['time-outline', 'ميعادك', 'Your time'], ['pricetag-outline', 'عرض سعر', 'Price quote'], ['star-outline', 'تقييمات', 'Ratings']],
+    icon: 'water',
+    title: ['غسيل عميق ونضافة بجد', 'A real deep wash'],
+    body: ['السجاد بيتقاس وبيوصلك عرض السعر توافق عليه الأول، وبعدها يتغسل وينشف كويس.', 'Your carpets are measured and you approve the price first, then they are washed and dried properly.'],
+    chips: [['resize-outline', 'قياس', 'Measuring'], ['pricetag-outline', 'عرض سعر', 'Price quote'], ['sparkles-outline', 'غسيل', 'Washing']],
   },
   {
-    icon: 'notifications',
-    title: ['تابع طلبك خطوة بخطوة', 'Track every step'],
-    body: ['إشعار مع كل خطوة: اتأكد، اتبدأ، خلص. وكل طلباتك قدامك في مكان واحد.', 'A notification at every step: confirmed, started, done. All your orders in one place.'],
-    chips: [['checkmark-circle-outline', 'اتأكد', 'Confirmed'], ['construct-outline', 'شغّال', 'In progress'], ['ribbon-outline', 'خلص', 'Done']],
+    icon: 'car',
+    title: ['يرجعلك نضيف لحد باب البيت', 'Back clean, to your door'],
+    body: ['إشعار مع كل خطوة: اتستلم، بيتغسل، جاهز، في الطريق. وكل طلباتك قدامك في مكان واحد.', 'A notification at every step: picked up, washing, ready, on the way. All your orders in one place.'],
+    chips: [['bag-handle-outline', 'اتستلم', 'Picked up'], ['water-outline', 'بيتغسل', 'Washing'], ['car-outline', 'في الطريق', 'On the way']],
   },
 ];
 

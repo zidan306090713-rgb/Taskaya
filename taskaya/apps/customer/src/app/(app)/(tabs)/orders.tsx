@@ -103,7 +103,7 @@ function Thumb({ b, size = 46 }: { b: Booking; size?: number }) {
         <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
       ) : (
         <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, styles.center]}>
-          <Ionicons name="construct" size={size * 0.45} color="#FFFFFF" />
+          <Ionicons name="water" size={size * 0.45} color="#FFFFFF" />
         </LinearGradient>
       )}
     </View>
@@ -475,7 +475,7 @@ export default function Orders() {
                 <Ionicons name="receipt-outline" size={30} color={c.accentText} />
               </View>
               <Text style={styles.emptyTitle}>{all.length ? tr('مفيش طلبات هنا', 'Nothing here') : tr('لا توجد طلبات بعد', 'No orders yet')}</Text>
-              {!all.length ? <Text style={styles.emptySub}>{tr('ابدأ بحجز خدمتك الأولى من الرئيسية', 'Book your first service from Home')}</Text> : null}
+              {!all.length ? <Text style={styles.emptySub}>{tr('ابدأ أول طلب غسيل من الرئيسية', 'Start your first carpet wash from Home')}</Text> : null}
             </View>
           ) : null}
           {shown.map((b) => (

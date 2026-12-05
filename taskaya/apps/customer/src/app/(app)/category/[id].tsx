@@ -93,7 +93,7 @@ export default function CategoryScreen() {
         </View>
 
         <Text style={styles.count}>
-          {shown === null ? ' ' : n === 1 ? tr('مقدم خدمة واحد', '1 provider') : tr(`${n} مقدمي خدمة`, `${n} providers`)}
+          {shown === null ? ' ' : n === 1 ? tr('مغسلة واحدة', '1 laundry') : tr(`${n} مغاسل`, `${n} laundries`)}
         </Text>
 
         <View style={styles.listArea} onLayout={(e) => setListW(e.nativeEvent.layout.width)}>

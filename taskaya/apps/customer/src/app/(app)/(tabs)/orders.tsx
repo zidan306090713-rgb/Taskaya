@@ -7,6 +7,7 @@ import { ActivityIndicator, Animated, Easing, Modal, Platform, Pressable, Scroll
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { GlowBg } from '@/components/home/GlowBg';
+import { CouponField } from '@/components/coupons/CouponField';
 import { ListSkeleton } from '@/components/ui/Skeleton';
 import { isRTL, lang, tr } from '@/i18n';
 import { answerQuote, Booking, getMyBookings } from '@/lib/api';
@@ -211,6 +212,9 @@ function OrderSheet({ b, onClose, onChanged }: { b: Booking; onClose: () => void
   const [reason, setReason] = useState('');
   // لو العرض جه بعد ما الطلب اتأكد (مثلًا بعد القياس عند الاستلام): الرفض بيرجّع السعر القديم
   const keeps = ['confirmed', 'picked_up', 'in_progress'].includes(b.quote_prev_status ?? '');
+  const [coupon, setCoupon] = useState<string | null>(b.coupon_id ?? null);
+  const [disc, setDisc] = useState(Number(b.discount_amount ?? 0));
+  const beforeQuote = ['pending', 'accepted', 'quotation_submitted'].includes(b.status);
   const price = b.final_price ?? b.quoted_price;
   const when = whenOf(b);
 
@@ -280,7 +284,7 @@ function OrderSheet({ b, onClose, onChanged }: { b: Booking; onClose: () => void
                 </Row>
                 {!awaiting ? (
                   <Row icon="cash-outline" label={tr('السعر', 'Price')}>
-                    {price != null ? `${price} ${EGP()}` : tr('لم يحدد بعد', 'Not set yet')}
+                    {price != null ? (disc > 0 ? `${Math.max(price - disc, 0)} ${EGP()} · ${tr(`بعد خصم ${disc}`, `after ${disc} off`)}` : `${price} ${EGP()}`) : tr('لم يحدد بعد', 'Not set yet')}
                   </Row>
                 ) : null}
               </View>
@@ -298,6 +302,12 @@ function OrderSheet({ b, onClose, onChanged }: { b: Booking; onClose: () => void
                   <Text style={[styles.reasonText, { color: c.textSecondary }]}>
                     {tr(`رفضت العرض: «${b.quote_reject_reason}». مستنيين عرض جديد من المغسلة.`, `You declined: “${b.quote_reject_reason}”. Waiting for a new quote.`)}
                   </Text>
+                </View>
+              ) : null}
+
+              {beforeQuote ? (
+                <View style={styles.details}>
+                  <CouponField bookingId={b.id} value={coupon} price={null} onApplied={(id, d) => { setCoupon(id); setDisc(d); }} />
                 </View>
               ) : null}
 
@@ -321,6 +331,14 @@ function OrderSheet({ b, onClose, onChanged }: { b: Booking; onClose: () => void
                     </Text>
                   </View>
                   {b.quote_note ? <Text style={styles.quoteNote}>«{b.quote_note}»</Text> : null}
+                  {disc > 0 && b.quoted_price != null ? (
+                    <View style={styles.discRow}>
+                      <Ionicons name="ticket" size={16} color="#16A34A" />
+                      <Text style={styles.discText}>{tr(`بعد خصم الكوبون (${disc} ${EGP()})`, `After coupon (−${disc} ${EGP()})`)}</Text>
+                      <Text style={styles.discNet}>{Math.max(b.quoted_price - disc, 0)} {EGP()}</Text>
+                    </View>
+                  ) : null}
+                  <CouponField bookingId={b.id} value={coupon} price={b.quoted_price} onApplied={(id, d) => { setCoupon(id); setDisc(d); }} />
 
                   {confirmNo ? (
                     <>
@@ -614,6 +632,9 @@ const makeStyles = (c: Palette) =>
     oldPrice: { fontFamily: fonts.semibold, fontSize: 14, color: c.textSecondary, textDecorationLine: 'line-through' },
     newPrice: { fontFamily: fonts.bold, fontSize: 22, color: c.ink },
     quoteNote: { fontFamily: fonts.regular, fontSize: 13.5, color: c.textSecondary },
+    discRow: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 10, borderRadius: 12, backgroundColor: 'rgba(22,163,74,0.1)' },
+    discText: { flex: 1, fontFamily: fonts.semibold, fontSize: 13, color: '#16A34A' },
+    discNet: { fontFamily: fonts.bold, fontSize: 20, color: '#16A34A' },
     quoteWarn: { fontFamily: fonts.semibold, fontSize: 13, color: c.dangerText },
     reasonInfo: { backgroundColor: c.accentSoft, borderColor: c.accentBorder },
     reasonLbl: { fontFamily: fonts.bold, fontSize: 13.5, color: c.text },

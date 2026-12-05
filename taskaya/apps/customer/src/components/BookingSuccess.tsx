@@ -13,7 +13,7 @@ const ND = Platform.OS !== 'web';
 const WEB_BLUR = Platform.OS === 'web' ? ({ backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' } as any) : null;
 
 /** شاشة نجاح الحجز: دايرة خضرا بتترسم + علامة صح طرفها طالع برّه + "تم إرسال طلبك" */
-export function BookingSuccess({ onDone }: { onDone: () => void }) {
+export function BookingSuccess({ onDone, note }: { onDone: () => void; note?: string }) {
   const { c } = useTheme();
   const [ring] = useState(() => new Animated.Value(0));
   const [tick] = useState(() => new Animated.Value(0));
@@ -33,7 +33,7 @@ export function BookingSuccess({ onDone }: { onDone: () => void }) {
         Animated.spring(txt, { toValue: 1, friction: 7, useNativeDriver: ND }),
       ]),
     ]).start();
-    const t = setTimeout(onDone, 2200);
+    const t = setTimeout(onDone, note ? 4200 : 2200);
     return () => {
       ring.removeListener(a);
       tick.removeListener(b);
@@ -74,6 +74,11 @@ export function BookingSuccess({ onDone }: { onDone: () => void }) {
             opacity: Platform.OS === 'android' ? 1 : txt,
           }}>
           <Text style={[styles.title, { color: c.text }]}>{tr('تم إرسال طلبك', 'Your request was sent')}</Text>
+          {note ? (
+            <View style={styles.toast}>
+              <Text style={styles.toastText}>{note}</Text>
+            </View>
+          ) : null}
         </Animated.View>
       ) : (
         <View style={styles.spacer} />
@@ -86,4 +91,6 @@ const styles = StyleSheet.create({
   wrap: { zIndex: 50, alignItems: 'center', justifyContent: 'center' },
   title: { fontFamily: fonts.bold, fontSize: 22, marginTop: 14, textAlign: 'center' },
   spacer: { height: 44 },
+  toast: { marginTop: 16, marginHorizontal: 24, backgroundColor: 'rgba(11,27,63,0.92)', paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999 },
+  toastText: { color: '#FFFFFF', fontFamily: fonts.semibold, fontSize: 13, textAlign: 'center' },
 });

@@ -377,6 +377,8 @@ export type Booking = {
   quote_note: string | null;
   cancel_reason: string | null;
   quote_reject_reason?: string | null;
+  coupon_id?: string | null;
+  discount_amount?: number | null;
   provider_profiles: { business_name: string; logo_url?: string | null; cover_url?: string | null } | null;
   services: { name_ar: string; name_en: string } | null;
 };
@@ -392,7 +394,7 @@ export async function getMyBookings(uid: string, force = false): Promise<Booking
   if (!force && hit && Date.now() - hit.at < 30_000) return hit.data;
   const { data } = await supabase
     .from('bookings')
-    .select('id, booking_number, status, scheduled_at, quoted_price, final_price, pricing_model, quote_prev_status, quote_prev_price, quote_note, cancel_reason, quote_reject_reason, provider_profiles(business_name, logo_url, cover_url), services(name_ar, name_en)')
+    .select('id, booking_number, status, scheduled_at, quoted_price, final_price, pricing_model, quote_prev_status, quote_prev_price, quote_note, cancel_reason, quote_reject_reason, coupon_id, discount_amount, provider_profiles(business_name, logo_url, cover_url), services(name_ar, name_en)')
     .eq('customer_id', uid)
     .order('created_at', { ascending: false });
   const list = (data ?? []) as unknown as Booking[];

@@ -11,6 +11,7 @@ import { PremiumInput } from '@/components/ui/PremiumInput';
 import { PageSkeleton } from '@/components/ui/Skeleton';
 import { StickyBar } from '@/components/ui/StickyBar';
 import { BookingSuccess } from '@/components/BookingSuccess';
+import { CouponField, couponErrText } from '@/components/coupons/CouponField';
 import { isRTL, lang, tr } from '@/i18n';
 import {
   Address, Area, forgetProvider, getAreas, getMyAddresses, getProviderService, invalidateAddresses, invalidateBookings,
@@ -107,6 +108,7 @@ export default function Booking() {
   const [street, setStreet] = useState('');
   const [building, setBuilding] = useState('');
   const [details, setDetails] = useState('');
+  const [couponId, setCouponId] = useState<string | null>(null);
   const [dayIdx, setDayIdx] = useState<number | undefined>(undefined);
   const [hour, setHour] = useState<number | undefined>();
   const [loading, setLoading] = useState(false);
@@ -114,6 +116,7 @@ export default function Booking() {
   const [headH, setHeadH] = useState(230);
   const key = useRef<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [sentNote, setSentNote] = useState('');
   const addrReady = addrId !== undefined && (addrId !== 'new' || (!!areaId && !!street.trim()));
   const allDone = dayIdx !== undefined && hour !== undefined && addrReady;
   const [pop] = useState(() => new A2.Value(0));
@@ -208,14 +211,19 @@ export default function Booking() {
 
     const when = new Date(days[dayIdx]);
     when.setHours(hour, 0, 0, 0);
-    const { error: bookErr } = await supabase.from('bookings').insert({
+    const { data: newB, error: bookErr } = await supabase.from('bookings').insert({
       customer_id: uid,
       provider_service_id: psid,
       address_id,
       details: details.trim() || null,
       scheduled_at: when.toISOString(),
       idempotency_key: key.current,
-    });
+    }).select('id').single();
+    if (!bookErr && newB && couponId) {
+      const { error: cpErr } = await supabase.rpc('set_booking_coupon', { p_booking: newB.id, p_coupon: couponId });
+      // الطلب نفسه اتبعت؛ بس الكوبون ماتطبقش — نقول للعميل بدل ما يفتكر إن الخصم اتحسب
+      if (cpErr) setSentNote(`${tr('الطلب اتبعت من غير الكوبون', 'Order sent without the coupon')}: ${couponErrText(cpErr.message)}`);
+    }
     setLoading(false);
     if (bookErr?.hint === 'PROVIDER_UNAVAILABLE') {
       forgetProvider(svc.provider_id, psid);
@@ -319,6 +327,11 @@ export default function Booking() {
           style={[styles.card, styles.textarea, CARD_FROST, { textAlign: isRTL ? 'right' : 'left' }, WEB ? ({ direction: isRTL ? 'rtl' : 'ltr' } as any) : null]}
         />
 
+        <View style={{ height: 24 }} />
+        <View style={[styles.card, CARD_FROST, { padding: 14, borderRadius: 24 }]}>
+          <CouponField value={couponId} price={null} onApplied={(id) => setCouponId(id)} />
+        </View>
+
         {error ? (
           <View style={styles.error}>
             <Ionicons name="alert-circle" size={18} color={c.dangerText} />
@@ -362,7 +375,7 @@ export default function Booking() {
         busy={loading}
         disabled={!open || !allDone}
       />
-      {sent ? <BookingSuccess onDone={() => router.dismissTo('/orders')} /> : null}
+      {sent ? <BookingSuccess note={sentNote || undefined} onDone={() => router.dismissTo('/orders')} /> : null}
     </View>
   );
 }

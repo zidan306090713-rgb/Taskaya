@@ -14,7 +14,7 @@ const LINKS: { to: string; label: string; short: string; icon: string; end: bool
   { to: '/providers', label: 'المغاسل', short: 'المغاسل', icon: '🧺', end: false, sections: ['providers'] },
   { to: '/commission', label: 'التسوية', short: 'التسوية', icon: '💰', end: false, sections: ['money'] },
   { to: '/messages', label: 'الرسائل', short: 'الرسائل', icon: '📣', end: false, sections: ['team'] },
-  { to: '/settings', label: 'الإعدادات', short: 'الإعدادات', icon: '⚙', end: false, sections: ['catalog', 'team'] },
+  { to: '/settings', label: 'الإعدادات', short: 'الإعدادات', icon: '⚙', end: false, sections: ['catalog', 'team', 'money'] },
 ];
 
 // أول حرفين من الاسم (Zidan Ahmed → ZA)

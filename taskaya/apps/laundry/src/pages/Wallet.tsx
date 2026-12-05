@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { MyPayments, PayDebt } from '../components/PayDebt';
 import { Ico } from '../components/Ico';
 import type { LedgerRow } from '../lib/data';
 import { dateOnly, money } from '../lib/format';
@@ -27,6 +29,7 @@ const monthKey = (iso: string) => new Date(iso).toLocaleDateString('ar-EG', { mo
 export default function WalletPage() {
   const q = useLedger();
   const [filter, setFilter] = useState<Filter>('all');
+  const [params, setParams] = useSearchParams();
   const rows = q.data ?? [];
   // موجب = على المغسلة لتاسكاية · سالب = ليها عند تاسكاية
   const balance = rows.reduce((a, r) => a + r.amount, 0);
@@ -50,6 +53,8 @@ export default function WalletPage() {
     else groups.push({ month: m, items: [r] });
   }
 
+  if (params.get('pay') === '1') return <PayDebt balance={balance} onBack={() => setParams({})} />;
+
   return (
     <div className="page narrow">
       <div className="page-head">
@@ -69,17 +74,20 @@ export default function WalletPage() {
           <Ico e="💰" /> {owes ? 'المطلوب منك لتاسكاية' : credit ? 'ليك عند تاسكاية' : 'رصيدك'}
         </div>
         <div className="wh-num">{q.isPending ? '…' : money(Math.abs(balance))}</div>
-        <p className="wh-note">
-          {owes
-            ? 'العمولة بتتسجل مرة واحدة أول ما العميل يوافق على العرض. التسوية أسبوعية مع فريق تاسكاية.'
-            : 'مفيش عليك أي مبالغ دلوقتي.'}
-        </p>
+        {!owes ? <p className="wh-note">مفيش عليك أي مبالغ دلوقتي.</p> : null}
+        {owes ? (
+          <button className="wh-pay" onClick={() => setParams({ pay: '1' })}>
+            <Ico e="📤" /> سدّد المديونية
+          </button>
+        ) : null}
         <div className="wh-stats">
           <div><span>عمولات الشهر ده</span><b>{money(monthCommission)}</b></div>
           <div><span>إجمالي اللي سدّدته</span><b>{money(paidTotal)}</b></div>
           <div><span>آخر تسديد</span><b>{lastPaid ? dateOnly(lastPaid.createdAt) : '—'}</b></div>
         </div>
       </div>
+
+      <MyPayments />
 
       <div className="section-row">
         <h2 className="section-title"><Ico e="🧾" /> كشف الحساب</h2>

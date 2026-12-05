@@ -6,11 +6,13 @@ import { useAuth, type Section } from '../lib/auth';
 
 const Catalog = lazy(() => import('./Catalog'));
 const Team = lazy(() => import('./Team'));
+const PaymentSettings = lazy(() => import('../components/PaymentSettings'));
 
-type Tab = 'catalog' | 'team';
+type Tab = 'catalog' | 'team' | 'payment';
 const TABS: { k: Tab; label: string; icon: string; section: Section }[] = [
   { k: 'catalog', label: 'الأقسام والخدمات', icon: '🧰', section: 'catalog' },
   { k: 'team', label: 'الفريق', icon: '👥', section: 'team' },
+  { k: 'payment', label: 'بيانات التحويل', icon: '💵', section: 'money' },
 ];
 
 // الإعدادات = الأقسام والخدمات + الفريق في صفحة واحدة (كل تاب بيظهر حسب صلاحية العضو)
@@ -34,7 +36,7 @@ export default function Settings() {
         </div>
       ) : null}
       <div className="settings-body">
-        <Suspense fallback={<Skeleton kind="page" />}>{tab.k === 'catalog' ? <Catalog /> : <Team />}</Suspense>
+        <Suspense fallback={<Skeleton kind="page" />}>{tab.k === 'catalog' ? <Catalog /> : tab.k === 'team' ? <Team /> : <PaymentSettings />}</Suspense>
       </div>
     </div>
   );

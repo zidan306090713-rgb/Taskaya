@@ -389,3 +389,76 @@ export async function uploadLaundryImage(uid: string, file: File, kind: 'logo' |
   }
   return { url: bucket.getPublicUrl(path).data.publicUrl };
 }
+
+// ================= سداد المديونية (migration 042) =================
+
+export type PayInfo = { vodafoneCash: string | null; instapay: string | null; accountName: string | null; note: string | null };
+export type PayMethod = 'vodafone_cash' | 'instapay';
+export type PaySubmission = {
+  id: string;
+  createdAt: string;
+  amount: number;
+  method: PayMethod;
+  status: 'pending' | 'approved' | 'rejected';
+  approvedAmount: number | null;
+  rejectReason: string | null;
+};
+
+export async function getPayInfo(): Promise<PayInfo> {
+  const { data, error } = await supabase.from('payment_settings').select('vodafone_cash, instapay, account_name, note').eq('id', 1).maybeSingle();
+  if (error) throw new Error(error.message);
+  return { vodafoneCash: data?.vodafone_cash ?? null, instapay: data?.instapay ?? null, accountName: data?.account_name ?? null, note: data?.note ?? null };
+}
+
+export async function getMyPayments(uid: string): Promise<PaySubmission[]> {
+  const { data, error } = await supabase
+    .from('payment_submissions')
+    .select('id, created_at, amount, method, status, approved_amount, reject_reason')
+    .eq('provider_id', uid)
+    .order('created_at', { ascending: false })
+    .limit(20);
+  if (error) throw new Error(error.message);
+  type Raw = { id: string; created_at: string; amount: number; method: PayMethod; status: PaySubmission['status']; approved_amount: number | null; reject_reason: string | null };
+  return ((data ?? []) as Raw[]).map((r) => ({
+    id: r.id,
+    createdAt: r.created_at,
+    amount: Number(r.amount),
+    method: r.method,
+    status: r.status,
+    approvedAmount: num(r.approved_amount),
+    rejectReason: r.reject_reason,
+  }));
+}
+
+// تصغير صورة التحويل قبل الرفع (أقصى ضلع 1600px، JPEG) — أسرع وأخف على التخزين
+async function shrinkImage(file: File): Promise<Blob> {
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * scale);
+    c.height = Math.round(bmp.height * scale);
+    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+    const out = await new Promise<Blob | null>((res) => c.toBlob(res, 'image/jpeg', 0.82));
+    return out && out.size < file.size ? out : file;
+  } catch {
+    return file;
+  }
+}
+
+export async function submitPayment(uid: string, p: { amount: number; method: PayMethod; file: File; note: string }): Promise<string | null> {
+  if (!(p.amount > 0)) return 'اكتب المبلغ اللي حوّلته';
+  if (!p.file.type.startsWith('image/')) return 'ارفع صورة (JPG أو PNG)';
+  const blob = await shrinkImage(p.file);
+  const ext = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg';
+  const path = `${uid}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+  const up = await supabase.storage.from('payments').upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: false });
+  if (up.error) return /size|large/i.test(up.error.message) ? 'الصورة كبيرة — أقصى حجم 5 ميجا' : 'الصورة مااترفعتش، حاول تاني';
+  const { error } = await supabase.rpc('laundry_submit_payment', { p_amount: p.amount, p_method: p.method, p_path: path, p_note: p.note.trim() || null });
+  if (error) {
+    void supabase.storage.from('payments').remove([path]);
+    if (error.message.includes('BAD_AMOUNT')) return 'اكتب مبلغ صحيح';
+    return /fetch|network/i.test(error.message) ? 'مفيش اتصال بالنت، حاول تاني' : 'الطلب مااتبعتش، حاول تاني';
+  }
+  return null;
+}

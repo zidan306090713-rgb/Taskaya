@@ -2,6 +2,7 @@ import { Skeleton } from '../components/Skeleton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Ico } from '../components/Ico';
+import PaymentsTab, { PayCount } from '../components/PaymentsTab';
 import { useAuth } from '../lib/auth';
 import { money } from '../lib/bookings';
 import {
@@ -31,7 +32,7 @@ function Kpi({ icon, label, value, sub, tone }: { icon: string; label: string; v
 }
 
 export default function Commission() {
-  const [tab, setTab] = useState<'balances' | 'rules'>('balances');
+  const [tab, setTab] = useState<'balances' | 'rules' | 'payments'>('balances');
   const [days, setDays] = useState(30);
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -69,9 +70,10 @@ export default function Commission() {
       <div className="tabs">
         <button className={`tab${tab === 'balances' ? ' on' : ''}`} onClick={() => setTab('balances')}>أرصدة المغاسل</button>
         <button className={`tab${tab === 'rules' ? ' on' : ''}`} onClick={() => setTab('rules')}>شرائح العمولة</button>
+        <button className={`tab${tab === 'payments' ? ' on' : ''}`} onClick={() => setTab('payments')}>طلبات السداد <PayCount /></button>
       </div>
 
-      {tab === 'rules' ? <Rules /> : (
+      {tab === 'payments' ? <PaymentsTab /> : tab === 'rules' ? <Rules /> : (
         <>
           <div className="toolbar">
             <input className="inp search" placeholder="ابحث باسم المغسلة" value={q} onChange={(e) => setQ(e.target.value)} />

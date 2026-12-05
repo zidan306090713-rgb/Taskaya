@@ -727,3 +727,51 @@ fieldset.drawer-body:disabled .switch { opacity: 0.6; cursor: default; }
 /* عمولة المغاسل: قايمة واحدة */
 .cm-one { max-width: 760px; margin: 14px 0; }
 .cm-one .cm-rule .cm-del { margin-inline-start: auto; background: var(--danger-bg); color: var(--danger); }
+
+/* ===== طلبات سداد المغاسل (2026-12-05) ===== */
+.pay-nudge { border-color: color-mix(in srgb, #16A34A 45%, transparent); background: color-mix(in srgb, #16A34A 10%, transparent); }
+.pay-nudge .sr-nudge-ic { color: #16A34A; }
+.pay-review .drawer-body { gap: 12px; }
+.pr-nav { display: flex; gap: 6px; flex: 0 0 auto !important; }
+.pr-nav .icon-btn { font-size: 20px; line-height: 1; }
+.pr-nav .icon-btn:disabled { opacity: 0.35; cursor: default; }
+.pr-card { display: grid; gap: 12px; }
+.pr-head { display: flex; align-items: center; gap: 12px; }
+.pr-head b { font-size: 16px; }
+.pr-logo { width: 46px; height: 46px; flex-shrink: 0; border-radius: 14px; overflow: hidden; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
+.pr-logo img { width: 100%; height: 100%; object-fit: cover; }
+.pr-proof { display: grid; place-items: center; min-height: 160px; max-height: 420px; overflow: hidden; border-radius: 18px; background: var(--surface); border: 1px solid var(--card-border); cursor: zoom-in; }
+.pr-proof img { display: block; width: 100%; max-height: 420px; object-fit: contain; }
+.pr-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pr-nums > div { display: grid; gap: 2px; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--card-border); }
+.pr-nums span { font-size: 12px; color: var(--muted); font-weight: 600; }
+.pr-nums b { font-size: 20px; }
+.pr-card .field { margin-bottom: 0; }
+.pr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pr-kind { padding: 10px 14px; border-radius: 14px; font-size: 14px; }
+.pr-kind.full { background: color-mix(in srgb, #16A34A 12%, transparent); color: #15803D; }
+.pr-kind.part { background: color-mix(in srgb, #F59E0B 14%, transparent); color: #B45309; }
+[data-theme='dark'] .pr-kind.full { color: #4ADE80; }
+[data-theme='dark'] .pr-kind.part { color: #FBBF24; }
+.pay-settings { max-width: 640px; }
+.pay-settings .field span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ===== التسوية ← طلبات السداد (2026-12-05) ===== */
+.pr-proof, .pr-proof img { max-height: 300px; }
+.pay-tab { display: grid; gap: 8px; }
+.pt-title { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; font-size: 15px; color: var(--accent-text); }
+.pt-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: 16px; text-align: start; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--card-border); }
+button.pt-row { cursor: pointer; transition: border-color .15s ease, transform .12s ease; }
+button.pt-row:hover { border-color: var(--accent-border); transform: translateY(-1px); }
+.pt-row.pending { border-color: color-mix(in srgb, #16A34A 40%, transparent); background: color-mix(in srgb, #16A34A 7%, var(--card)); }
+.pt-ic { width: 40px; height: 40px; flex-shrink: 0; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
+.pt-row.pending .pt-ic { background: #16A34A; color: #fff; }
+.pt-row.approved .pt-ic { background: color-mix(in srgb, #16A34A 14%, transparent); color: #16A34A; }
+.pt-row.rejected .pt-ic { background: var(--danger-bg); color: var(--danger); }
+.pt-main { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.pt-amt { font-size: 16px; white-space: nowrap; }
+.pt-go { font-size: 13px; font-weight: 700; color: #16A34A; white-space: nowrap; }
+.pt-badge { flex-shrink: 0; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+.pt-badge.approved { background: color-mix(in srgb, #16A34A 14%, transparent); color: #15803D; }
+.pt-badge.rejected { background: var(--danger-bg); color: var(--danger); }
+.tab .count-pill { margin-inline-start: 6px; }

@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { GlowBg } from '@/components/home/GlowBg';
 import { CouponField } from '@/components/coupons/CouponField';
-import { ListSkeleton } from '@/components/ui/Skeleton';
+import { Skeleton, SkeletonText } from '@/components/ui/Skeleton';
 import { isRTL, lang, tr } from '@/i18n';
 import { answerQuote, Booking, getMyBookings, myReviewOf } from '@/lib/api';
 import { RateBox } from '@/components/orders/RateBox';
@@ -412,6 +412,45 @@ function OrderSheet({ b, onClose, onChanged }: { b: Booking; onClose: () => void
 
 type Filter = 'all' | 'current' | 'done';
 
+// هيكل كارت الطلب: نفس الكارت الزجاجي والصورة والعنوان والحالة وشريط التقدّم والسطر اللي تحت
+function OrderCardSkeleton() {
+  const { c, styles } = useStyles();
+  const sheen = c.isDark ? (['rgba(255,255,255,0.08)', 'rgba(255,255,255,0)'] as const) : (['rgba(255,255,255,0.7)', 'rgba(255,255,255,0)'] as const);
+  return (
+    <View style={[styles.card, WEB_GLASS]}>
+      {Platform.OS === 'ios' ? <BlurView intensity={28} tint={c.isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} /> : null}
+      <LinearGradient colors={sheen} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.cardSheen} />
+      <View style={styles.topRow}>
+        <Skeleton width={46} height={46} radius={14} />
+        <View style={{ flex: 1 }}>
+          <SkeletonText style={styles.title} width="65%" />
+          <SkeletonText style={styles.sub} width="45%" />
+        </View>
+        <Skeleton width={78} height={24} radius={999} />
+      </View>
+      <View style={{ marginTop: 12 }}>
+        <View style={styles.trk}>
+          {STEPS.map((_, i) => (
+            <View key={i} style={[styles.trkItem, i === STEPS.length - 1 && { flex: 0 }]}>
+              <View style={styles.dot} />
+              {i < STEPS.length - 1 ? <View style={styles.line} /> : null}
+            </View>
+          ))}
+        </View>
+        <View style={styles.trkLabels}>
+          {STEPS.map((_, i) => (
+            <SkeletonText key={i} style={styles.trkLabel} width={44} />
+          ))}
+        </View>
+      </View>
+      <View style={styles.foot}>
+        <Skeleton width={58} height={20} radius={999} />
+        <SkeletonText style={styles.price} width={70} />
+      </View>
+    </View>
+  );
+}
+
 export default function Orders() {
   const { c, styles } = useStyles();
   const insets = useSafeAreaInsets();
@@ -495,7 +534,7 @@ export default function Orders() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.body}>
-          {list === null ? <ListSkeleton rows={3} height={150} /> : null}
+          {list === null ? [0, 1, 2].map((i) => <OrderCardSkeleton key={i} />) : null}
           {list !== null && shown.length === 0 ? (
             <View style={styles.emptyWrap}>
               <View style={styles.emptyIcon}>

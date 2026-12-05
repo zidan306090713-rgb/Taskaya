@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ticket } from '@/components/coins/Ticket';
+import { Skeleton, SkeletonText } from '@/components/ui/Skeleton';
 import { tr } from '@/i18n';
 import { invalidateBookings } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
@@ -77,7 +78,7 @@ export function CouponField({ bookingId, value, price, onApplied }: {
     onApplied(id, Number((data as { discount_amount?: number } | null)?.discount_amount ?? 0));
   };
 
-  if (all === null) return null;
+  if (all === null) return <CouponFieldSkeleton />;
   // المنتهي بيستخبى، إلا لو هو المختار على الطلب
   // eslint-disable-next-line react-hooks/purity -- expiry check at render time is intended
   const now = Date.now();
@@ -175,6 +176,29 @@ export function CouponField({ bookingId, value, price, onApplied }: {
             : tr('اختار كوبون والخصم يتحسب على طول', 'Pick a coupon to apply it')}
       </Text>
       {err ? <Text style={[st.small, { color: c.dangerText }]}>{err}</Text> : null}
+    </View>
+  );
+}
+
+// هيكل الكوبونات لحد ما توصل: نفس العنوان ومقاس الكروت (كارتين) وسطر الشرح
+function CouponFieldSkeleton() {
+  const { c } = useTheme();
+  return (
+    <View style={st.wrap}>
+      <View style={st.head}>
+        <Ionicons name="ticket" size={18} color={c.accentText} />
+        <Text style={[st.title, { color: c.ink }]}>{tr('كوبونات الخصم', 'Discount coupons')}</Text>
+      </View>
+      <View style={[st.row, { flexDirection: 'row', overflow: 'hidden' }]}>
+        {[0, 1].map((i) => (
+          <View key={i} style={[st.tile, { borderWidth: 1.5, borderColor: c.accentBorder, backgroundColor: c.accentSoft }]}>
+            <Skeleton width={128} height={62} radius={12} />
+            <SkeletonText style={st.sub} width={86} />
+            <SkeletonText style={st.exp} width={70} />
+          </View>
+        ))}
+      </View>
+      <SkeletonText style={st.small} width="70%" />
     </View>
   );
 }

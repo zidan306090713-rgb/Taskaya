@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Animated, DimensionValue, Easing, Platform, StyleProp, View, ViewStyle } from 'react-native';
+import { Animated, DimensionValue, Easing, Platform, StyleProp, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { TileGrid } from '@/components/ui/TileGrid';
 import { useTheme } from '@/providers/ThemeProvider';
 import { rgba } from '@/theme';
@@ -34,26 +34,44 @@ function useSharedPulse() {
 }
 
 // ===== القطعة الأساسية =====
+// tone="light" = فوق الهيدر الملوّن (أبيض شفاف بدل لون الثيم)
 export function Skeleton({
   width = '100%',
   height = 14,
   radius = 8,
+  tone = 'auto',
   style,
 }: {
   width?: DimensionValue;
-  height?: number;
+  height?: DimensionValue;
   radius?: number;
+  tone?: 'auto' | 'light';
   style?: StyleProp<ViewStyle>;
 }) {
   const { c } = useTheme();
   const opacity = useSharedPulse();
+  const bg = tone === 'light' ? 'rgba(255,255,255,0.28)' : c.isDark ? 'rgba(255,255,255,0.09)' : rgba(c.accent, 0.12);
+  return <Animated.View style={[{ width, height, borderRadius: radius, backgroundColor: bg, opacity }, style]} />;
+}
+
+// سطر نص وهمي بنفس ارتفاع النص الحقيقي بالظبط: بياخد نفس ستايل الـ Text
+// (نص شفاف بيحجز السطر، والهيكل فوقه) — فمفيش أي نطّة لما الكلام الحقيقي يوصل
+export function SkeletonText({
+  style,
+  width = '60%',
+  tone = 'auto',
+}: {
+  style?: StyleProp<TextStyle>;
+  width?: DimensionValue;
+  tone?: 'auto' | 'light';
+}) {
   return (
-    <Animated.View
-      style={[
-        { width, height, borderRadius: radius, backgroundColor: c.isDark ? 'rgba(255,255,255,0.09)' : rgba(c.accent, 0.12), opacity },
-        style,
-      ]}
-    />
+    <View style={{ width, justifyContent: 'center' }}>
+      <Text style={[style, { color: 'transparent' }]} numberOfLines={1}>
+        {' '}
+      </Text>
+      <Skeleton tone={tone} width="100%" height="56%" radius={6} style={{ position: 'absolute', top: '22%' }} />
+    </View>
   );
 }
 
@@ -108,11 +126,11 @@ export function TilesSkeleton({ count = 6, columns = 3, aspect = 1.4 }: { count?
 }
 
 // قايمة أسطر (خدمات، طلبات...)
-export function ListSkeleton({ rows = 3, height = 58 }: { rows?: number; height?: number }) {
+export function ListSkeleton({ rows = 3, height = 58, radius = 16, gap = 8 }: { rows?: number; height?: number; radius?: number; gap?: number }) {
   return (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap }}>
       {Array.from({ length: rows }, (_, i) => (
-        <Skeleton key={i} height={height} radius={16} />
+        <Skeleton key={i} height={height} radius={radius} />
       ))}
     </View>
   );

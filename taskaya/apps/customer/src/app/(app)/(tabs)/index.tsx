@@ -229,7 +229,7 @@ export default function Home() {
                 <Text style={styles.locText}>{tr('شغّل الموقع عشان تشوف بُعد كل مغسلة عنك', 'Turn on location to see how far each laundry is')}</Text>
               </Pressable>
             ) : null}
-            {list === null ? <ListSkeleton rows={3} height={rowH} /> : null}
+            {list === null ? <ListSkeleton rows={3} height={rowH} radius={22} gap={12} /> : null}
             {list !== null && list.length === 0 ? (
               <View style={styles.emptyWrap}>
                 <View style={styles.emptyIcon}>

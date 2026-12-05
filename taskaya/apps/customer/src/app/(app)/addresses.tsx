@@ -7,6 +7,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addrNav, KINDS } from '@/components/AddressesSheet';
 import { PremiumInput } from '@/components/ui/PremiumInput';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { isRTL, layoutRTL, lang, tr } from '@/i18n';
 import { Address, Area, deleteAddress, getAreas, getMyAddresses, peekAreas, saveAddress } from '@/lib/api';
 import { useAuth } from '@/providers/AuthProvider';
@@ -61,9 +62,7 @@ export default function AddressPage() {
           contentContainerStyle={{ paddingTop: headH + 16, paddingHorizontal: 16, paddingBottom: insets.bottom + 40, gap: 14 }}
         >
           {initial === undefined ? (
-            <View style={{ paddingTop: 40, alignItems: 'center' }}>
-              <ActivityIndicator color={c.accent} />
-            </View>
+            <AddressFormSkeleton />
           ) : (
             <AddressForm uid={uid} areas={areas} initial={initial} onDone={done} onCancel={goBack} />
           )}
@@ -121,6 +120,53 @@ function Section({ icon, title, children }: { icon: IconName; title: string; chi
       </View>
       {children}
     </View>
+  );
+}
+
+// شرايح المناطق لحد ما توصل (نفس ارتفاع الشريحة الحقيقية)
+const CHIP_W = [92, 74, 110, 84, 66];
+function ChipsSkeleton() {
+  return (
+    <>
+      {CHIP_W.map((w, i) => (
+        <Skeleton key={i} width={w} height={40} radius={999} />
+      ))}
+    </>
+  );
+}
+
+// هيكل الفورم لحد ما العنوان المتسجل يوصل: نفس الأقسام والعناوين والخانات
+function AddressFormSkeleton() {
+  const { c } = useTheme();
+  const styles = useMemo(() => makeStyles(c), [c]);
+  return (
+    <>
+      <Section icon="pricetag-outline" title={tr('نوع العنوان', 'Address type')}>
+        <View style={styles.chips}>
+          {[96, 86, 80].map((w, i) => (
+            <Skeleton key={i} width={w} height={40} radius={999} />
+          ))}
+        </View>
+      </Section>
+      <Section icon="map-outline" title={tr('المنطقة', 'Area')}>
+        <View style={styles.chips}>
+          <ChipsSkeleton />
+        </View>
+      </Section>
+      <Section icon="home-outline" title={tr('تفاصيل العنوان', 'Address details')}>
+        <Skeleton height={56} radius={16} />
+        <Skeleton height={56} radius={16} />
+        <View style={styles.twoCols}>
+          <Skeleton width="auto" height={56} radius={16} style={styles.flex} />
+          <Skeleton width="auto" height={56} radius={16} style={styles.flex} />
+        </View>
+        <Skeleton height={56} radius={16} />
+      </Section>
+      <View style={styles.actions}>
+        <Skeleton width="auto" height={52} radius={16} style={styles.flex} />
+        <Skeleton width="auto" height={52} radius={16} style={styles.flex} />
+      </View>
+    </>
   );
 }
 
@@ -209,7 +255,7 @@ function AddressForm({
 
       <Section icon="map-outline" title={tr('المنطقة', 'Area')}>
         <View style={styles.chips}>
-          {areas.length === 0 ? <ActivityIndicator color={c.accent} /> : null}
+          {areas.length === 0 ? <ChipsSkeleton /> : null}
           {areas.map((a) => {
             const on = areaId === a.id;
             return (

@@ -6,13 +6,14 @@ import { usePullRefresh } from '@/components/ui/Refresh';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DailyCard } from '@/components/coins/DailyCard';
+import { DailyCard, DailyCardSkeleton } from '@/components/coins/DailyCard';
 import { SpinButton } from '@/components/coins/SpinButton';
 import { Ticket } from '@/components/coins/Ticket';
 import { Wheel } from '@/components/coins/Wheel';
 import { GlowBg } from '@/components/home/GlowBg';
 import { CoinIcon } from '@/components/TabIcon';
 import { AuthCard } from '@/components/ui/AuthCard';
+import { Skeleton, SkeletonText } from '@/components/ui/Skeleton';
 import { layoutRTL, tr } from '@/i18n';
 import { buyCoupon, cachedCoins, claimDaily, CoinsState, coinsError, CouponType, couponText, getCoins, spinWheel, StoreItem } from '@/lib/coins';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -153,19 +154,15 @@ export default function CoinsScreen() {
       <GlowBg />
       <ScrollView refreshControl={refreshControl} contentContainerStyle={{ paddingTop: headH + 14, paddingBottom: Math.max(insets.bottom, 12) + 110 }} showsVerticalScrollIndicator={false}>
 
-        {!s ? (
+        {!s && err ? (
           <View style={styles.center}>
-            {err ? (
-              <>
-                <Text style={[styles.muted, { color: c.textSecondary }]}>{tr('مقدرناش نجيب عملاتك', "Couldn't load your coins")}</Text>
-                <Pressable onPress={() => load(true)} style={[styles.pill, { borderColor: c.accentBorder }]}>
-                  <Text style={[styles.pillText, { color: c.accentText }]}>{tr('جرّب تاني', 'Retry')}</Text>
-                </Pressable>
-              </>
-            ) : (
-              <ActivityIndicator color={c.accent} />
-            )}
+            <Text style={[styles.muted, { color: c.textSecondary }]}>{tr('مقدرناش نجيب عملاتك', "Couldn't load your coins")}</Text>
+            <Pressable onPress={() => load(true)} style={[styles.pill, { borderColor: c.accentBorder }]}>
+              <Text style={[styles.pillText, { color: c.accentText }]}>{tr('جرّب تاني', 'Retry')}</Text>
+            </Pressable>
           </View>
+        ) : !s ? (
+          <CoinsSkeleton wheelSize={wheelSize} />
         ) : (
           <>
             <DailyCard s={s} busy={busy === 'claim'} onClaim={claim} onNewDay={load} />
@@ -239,14 +236,14 @@ export default function CoinsScreen() {
           <View style={[styles.wbox, { flexDirection: row }]}>
             <View style={styles.greenDot} />
             <View style={{ flex: 1 }}>
-              <Animated.Text style={[styles.wnum, { textAlign: ta, transform: [{ scale: popP }] }]}>{s ? (s.points ?? 0) : '—'}</Animated.Text>
+              {s ? <Animated.Text style={[styles.wnum, { textAlign: ta, transform: [{ scale: popP }] }]}>{s.points ?? 0}</Animated.Text> : <SkeletonText tone="light" style={styles.wnum} width={56} />}
               <Text style={[styles.wlbl, { textAlign: ta }]}>{tr('نقاط · للعجلة', 'Points · for spins')}</Text>
             </View>
           </View>
           <View style={[styles.wbox, { flexDirection: row }]}>
             <CoinIcon size={32} />
             <View style={{ flex: 1 }}>
-              <Animated.Text style={[styles.wnum, { textAlign: ta, transform: [{ scale: pop }] }]}>{s ? s.balance : '—'}</Animated.Text>
+              {s ? <Animated.Text style={[styles.wnum, { textAlign: ta, transform: [{ scale: pop }] }]}>{s.balance}</Animated.Text> : <SkeletonText tone="light" style={styles.wnum} width={56} />}
               <Text style={[styles.wlbl, { textAlign: ta }]}>{tr('عملات · للكوبونات', 'Coins · for coupons')}</Text>
             </View>
           </View>
@@ -280,6 +277,41 @@ export default function CoinsScreen() {
         </Pressable>
       </Modal>
     </View>
+  );
+}
+
+// هيكل الصفحة لحد ما العملات توصل: نفس الكروت والعناوين بنفس المقاسات
+function CoinsSkeleton({ wheelSize }: { wheelSize: number }) {
+  const { c } = useTheme();
+  const row = (layoutRTL() ? 'row-reverse' : 'row') as 'row' | 'row-reverse';
+  return (
+    <>
+      <DailyCardSkeleton />
+      <AuthCard style={styles.card}>
+        <Text style={[styles.cardTitle, { color: c.ink }]}>{tr('عجلة الحظ', 'Lucky wheel')}</Text>
+        <View style={styles.wheelBox}>
+          <View style={{ width: wheelSize, height: wheelSize + 22, justifyContent: 'flex-end' }}>
+            <Skeleton width={wheelSize} height={wheelSize} radius={wheelSize / 2} />
+          </View>
+        </View>
+        <Skeleton height={58} radius={29} style={{ marginTop: 4 }} />
+      </AuthCard>
+      <AuthCard style={styles.card}>
+        <Text style={[styles.cardTitle, { color: c.ink }]}>{tr('متجر الكوبونات', 'Coupon store')}</Text>
+        <Text style={[styles.muted, { color: c.textSecondary }]}>{tr('العملات اللي كسبتها من العجلة تشتري بيها كوبونات خصم', 'Spend the coins you win on discount coupons')}</Text>
+        <View style={[styles.grid, { flexDirection: row }]}>
+          {[0, 1, 2, 3].map((i) => (
+            <View key={i} style={[styles.tile, { borderColor: c.accentBorder, backgroundColor: c.accentSoft }]}>
+              <Skeleton width={128} height={62} radius={12} />
+              <SkeletonText style={styles.tileSub} width={70} />
+              <View style={[styles.cost, { flexDirection: row }]}>
+                <SkeletonText style={styles.costText} width={44} />
+              </View>
+            </View>
+          ))}
+        </View>
+      </AuthCard>
+    </>
   );
 }
 

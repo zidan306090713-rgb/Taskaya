@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Platform, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { AuthCard } from '@/components/ui/AuthCard';
+import { Skeleton, SkeletonText } from '@/components/ui/Skeleton';
 import { layoutRTL, tr } from '@/i18n';
 import { CoinsState } from '@/lib/coins';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -145,6 +146,36 @@ export function DailyCard({ s, busy, onClaim, onNewDay }: Props) {
           </LinearGradient>
         </Pressable>
       )}
+    </AuthCard>
+  );
+}
+
+// هيكل الكارت لحد ما الحالة توصل: نفس العنوان والشريط والـ 7 خانات والزرار بنفس المقاسات
+export function DailyCardSkeleton() {
+  const { c } = useTheme();
+  const rtl = layoutRTL();
+  const row = { flexDirection: rtl ? 'row-reverse' : 'row' } as ViewStyle;
+  const ta = (rtl ? 'right' : 'left') as 'right' | 'left';
+  return (
+    <AuthCard style={styles.card}>
+      <View style={[styles.head, row, LTR]}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.title, { color: c.ink, textAlign: ta }]}>{tr('النقاط اليومية', 'Daily points')}</Text>
+          <Text style={[styles.sub, { color: c.textSecondary, textAlign: ta }]}>{tr('ادخل كل يوم واجمع نقاط تلف بيها العجلة', 'Come back daily, collect points for the wheel')}</Text>
+        </View>
+      </View>
+      <View style={[styles.progRow, row, LTR]}>
+        <Skeleton width="auto" height={8} radius={4} style={{ flex: 1 }} />
+        <SkeletonText style={styles.progTxt} width={26} />
+      </View>
+      {[[0, 1, 2, 3], [4, 5, 6]].map((r, ri) => (
+        <View key={ri} style={[styles.tiles, row, LTR]}>
+          {r.map((i) => (
+            <Skeleton key={i} width="auto" height={86} radius={16} style={{ flex: i === 6 ? 2 : 1 }} />
+          ))}
+        </View>
+      ))}
+      <Skeleton height={50} radius={25} style={{ marginTop: 14 }} />
     </AuthCard>
   );
 }

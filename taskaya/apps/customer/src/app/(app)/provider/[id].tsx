@@ -6,7 +6,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { Animated, Linking, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ListSkeleton, PageSkeleton } from '@/components/ui/Skeleton';
+import { Skeleton, SkeletonText } from '@/components/ui/Skeleton';
 import { StickyBar } from '@/components/ui/StickyBar';
 import { Stars } from '@/components/orders/RateBox';
 import { useEntrance, useFocusHide } from '@/hooks/use-screen-entrance';
@@ -143,6 +143,15 @@ export default function ProviderScreen() {
   if (!p) {
     // السيرفر رد ومفيش بروفايل = المغسلة اتوقفت أو مش موجودة (مش هنفضل نحمّل على طول)
     const gone = !failed && data != null && data.services != null;
+    if (!gone && !failed) {
+      return (
+        <View style={[{ flex: 1 }, hide]}>
+          <Stack.Screen options={{ headerShown: false }} />
+          <ProviderPageSkeleton top={insets.top} />
+          {backBtn}
+        </View>
+      );
+    }
     return (
       <View style={[{ flex: 1, paddingTop: insets.top + 70, paddingHorizontal: 16 }, hide]}>
         <Stack.Screen options={{ headerShown: false }} />
@@ -155,10 +164,8 @@ export default function ProviderScreen() {
               <Text style={styles.goneBtnText}>{tr('رجوع', 'Go back')}</Text>
             </Pressable>
           </View>
-        ) : failed ? (
-          <Text style={styles.muted}>{tr('تعذّر التحميل، حاول تاني', 'Could not load, please try again')}</Text>
         ) : (
-          <PageSkeleton />
+          <Text style={styles.muted}>{tr('تعذّر التحميل، حاول تاني', 'Could not load, please try again')}</Text>
         )}
       </View>
     );
@@ -279,6 +286,7 @@ export default function ProviderScreen() {
           </Glass>
 
           {/* ===== التقييمات: الملخص + آخر 5 (بتستخبى لو مفيش) ===== */}
+          {services === null && p.rating_count ? <ReviewsSkeleton rows={Math.min(p.rating_count, 3)} /> : null}
           {reviews.length > 0 ? (
             <Glass radius={24} style={styles.reviews}>
               <View style={styles.revHead}>
@@ -373,7 +381,7 @@ export default function ProviderScreen() {
               );
             })
           ) : (
-            <ListSkeleton rows={2} height={72} />
+            <ServicesSkeleton />
           )}
         </Animated.View>
       </ScrollView>
@@ -388,6 +396,91 @@ export default function ProviderScreen() {
         disabled={!chosen || !open}
       />
     </View>
+  );
+}
+
+// ===== الهياكل: نفس الكروت الحقيقية بنفس المقاسات لحد ما البيانات توصل =====
+function ServicesSkeleton() {
+  const { c } = useTheme();
+  const styles = useMemo(() => makeStyles(c), [c]);
+  return (
+    <>
+      {[0, 1].map((i) => (
+        <Glass key={i} radius={24} style={styles.svc}>
+          <Skeleton width={46} height={46} radius={14} />
+          <View style={{ flex: 1 }}>
+            <SkeletonText style={styles.svcName} width="60%" />
+            <View style={styles.metaRow}>
+              <SkeletonText style={styles.svcMeta} width={90} />
+            </View>
+          </View>
+          <View style={styles.price}>
+            <SkeletonText style={styles.priceText} width={64} />
+          </View>
+        </Glass>
+      ))}
+    </>
+  );
+}
+
+function ReviewsSkeleton({ rows }: { rows: number }) {
+  const { c } = useTheme();
+  const styles = useMemo(() => makeStyles(c), [c]);
+  return (
+    <Glass radius={24} style={styles.reviews}>
+      <View style={styles.revHead}>
+        <SkeletonText style={styles.revAvg} width={52} />
+        <View style={{ gap: 3 }}>
+          <Skeleton width={88} height={16} radius={6} />
+          <SkeletonText style={styles.revCount} width={70} />
+        </View>
+      </View>
+      {Array.from({ length: rows }, (_, i) => (
+        <View key={i} style={[styles.rev, i > 0 && styles.revSep]}>
+          <View style={styles.revTop}>
+            <Skeleton width={73} height={13} radius={4} />
+            <SkeletonText style={styles.revDate} width={80} />
+          </View>
+          <SkeletonText style={styles.revText} width="85%" />
+        </View>
+      ))}
+    </Glass>
+  );
+}
+
+function ProviderPageSkeleton({ top }: { top: number }) {
+  const { c } = useTheme();
+  const styles = useMemo(() => makeStyles(c), [c]);
+  const stat = (
+    <View style={styles.stat}>
+      <SkeletonText style={styles.statVal} width={48} />
+      <SkeletonText style={styles.statLbl} width={60} />
+    </View>
+  );
+  return (
+    <ScrollView scrollEnabled={false} contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
+      <Skeleton height={290 + top} radius={0} />
+      <View style={styles.inner}>
+        <Glass radius={28} style={styles.who}>
+          <View style={styles.logoRing}>
+            <Skeleton width={76} height={76} radius={24} />
+          </View>
+          <View style={styles.nameRow}>
+            <SkeletonText style={styles.name} width={170} />
+          </View>
+          <SkeletonText style={styles.desc} width="75%" />
+          <View style={styles.stats}>
+            {stat}
+            <View style={styles.statDiv} />
+            {stat}
+            <View style={styles.statDiv} />
+            {stat}
+          </View>
+        </Glass>
+        <View style={{ height: 16 }} />
+        <ServicesSkeleton />
+      </View>
+    </ScrollView>
   );
 }
 

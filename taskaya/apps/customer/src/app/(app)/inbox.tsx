@@ -163,7 +163,7 @@ export default function Inbox() {
         contentContainerStyle={[st.wrap, { paddingTop: headH + 12, paddingBottom: insets.bottom + 32 }]}
         refreshControl={<RefreshControl progressViewOffset={headH} refreshing={refreshing} onRefresh={refresh} tintColor={c.accent} colors={[c.accent]} />}
       >
-        {items === null ? <ListSkeleton rows={4} height={76} /> : null}
+        {items === null ? <ListSkeleton rows={4} height={76} radius={18} gap={10} /> : null}
         {items !== null && list.length === 0 ? (
           <View style={st.empty}>
             <View style={[st.emptyIcon, { backgroundColor: c.accentSoft, borderColor: c.accentBorder }]}>

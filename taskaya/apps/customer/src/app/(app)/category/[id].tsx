@@ -98,7 +98,7 @@ export default function CategoryScreen() {
 
         <View style={styles.listArea} onLayout={(e) => setListW(e.nativeEvent.layout.width)}>
           <ScrollView style={[{ flex: 1 }, WEB_FADE]} contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
-            {shown === null ? <ListSkeleton rows={3} height={rowH} /> : null}
+            {shown === null ? <ListSkeleton rows={3} height={rowH} radius={22} gap={12} /> : null}
             {shown !== null && shown.length === 0 ? (
               <View style={styles.emptyWrap}>
                 <View style={styles.emptyIcon}>

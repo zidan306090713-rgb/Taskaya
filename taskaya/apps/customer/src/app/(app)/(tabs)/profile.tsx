@@ -13,6 +13,7 @@ import { Avatar, EditProfileSheet } from '@/components/EditProfileSheet';
 import { GlowBg } from '@/components/home/GlowBg';
 import { useThemeReveal } from '@/components/ThemeReveal';
 import { AccentPickerRow } from '@/components/ui/AccentPicker';
+import { SkeletonText } from '@/components/ui/Skeleton';
 import { lang, layoutRTL, t, tr } from '@/i18n';
 import { getMyBookings } from '@/lib/api';
 import { toLocalDisplay } from '@/lib/phone';
@@ -199,7 +200,7 @@ export default function Profile() {
             </Pressable>
             <View style={{ flex: 1, alignItems: 'flex-start' }}>
               <Text style={styles.hSmall}>{tr('حسابي', 'Profile')}</Text>
-              {name ? <Text style={styles.hName} numberOfLines={1}>{name}</Text> : null}
+              {name ? <Text style={styles.hName} numberOfLines={1}>{name}</Text> : !me ? <SkeletonText tone="light" style={styles.hName} width={150} /> : null}
               {secondary ? (
                 <View style={styles.phoneRow}>
                   <Ionicons name={phone ? 'call-outline' : 'mail-outline'} size={13} color="rgba(255,255,255,0.9)" />
@@ -226,7 +227,7 @@ export default function Profile() {
               { n: stats?.done, l: tr('خلصت', 'Past') },
             ].map((s, i) => (
               <View key={i} style={styles.stat}>
-                <Text style={styles.statNum}>{s.n ?? '…'}</Text>
+                {s.n != null ? <Text style={styles.statNum}>{s.n}</Text> : <SkeletonText tone="light" style={styles.statNum} width={26} />}
                 <Text style={styles.statLabel}>{s.l}</Text>
               </View>
             ))}

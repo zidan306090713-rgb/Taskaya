@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { clearCatalogCaches } from '@/lib/api';
 import { bootstrap } from '@/lib/bootstrap';
-import { loadDirectory } from '@/lib/directory';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -43,7 +42,7 @@ export function checkCatalog(): Promise<void> {
       if (v === known) return; // مفيش جديد — ولا طلب تاني
       known = v;
       clearCatalogCaches();
-      await loadDirectory(true); // بيحدّث bootstrap (الأقسام + الدليل) في طلب واحد
+      await bootstrap(true); // بيحدّث الأقسام (والبروفايل) في طلب واحد
       listeners.forEach((l) => l());
     } catch {
       // من غير نت مثلاً: نكمّل بالكاش

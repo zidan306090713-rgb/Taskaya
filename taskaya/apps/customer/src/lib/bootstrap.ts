@@ -1,14 +1,13 @@
 import { supabase } from '@/lib/supabase';
 
 /**
- * طلب واحد بيجيب كل بيانات الرئيسية: بروفايلي + الأقسام + دليل مقدمي الخدمة.
+ * طلب واحد بيجيب بيانات الرئيسية: بروفايلي + الأقسام + رقم نسخة الكتالوج.
  * أي مكان محتاج حاجة منهم بينادي bootstrap()، ولو كذا مكان نادوه مع بعض بيتبعت طلب واحد بس.
  * لو فشل بيرجّع null، وكل مكان بيرجع لطريقته القديمة.
  */
 export type HomeData = {
   profile: { id: string; full_name: string | null; first_name: string | null; phone: string | null; avatar_url: string | null } | null;
   categories: unknown[];
-  directory?: unknown[]; // اتشال من السيرفر في 046 (الجزء 4)
   catalog_version?: number | string | null; // 046: بدل طلب app_meta أول مرة
 };
 

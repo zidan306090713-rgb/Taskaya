@@ -795,3 +795,7 @@ button.pt-row:hover { border-color: var(--accent-border); transform: translateY(
 .away-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, #F59E0B 14%, transparent); color: #B45309; font-size: 14px; }
 .away-note > span { display: inline-flex; align-items: center; gap: 6px; }
 [data-theme='dark'] .away-note { color: #FBBF24; }
+.noloc-chip { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; white-space: nowrap; }
+.noloc-chip.on { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
+.pcard-ops { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-weight: 700; }
+.pcard-meta .badge .ico { vertical-align: -2px; }

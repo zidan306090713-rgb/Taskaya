@@ -7,7 +7,8 @@ import { useAuth } from '../lib/auth';
 import NewProviderModal from '../components/NewProviderModal';
 import ProviderModal, { ProviderLogo } from '../components/ProviderModal';
 import ServiceRequests from '../components/ServiceRequests';
-import { fetchProviders, P_ORDER, P_STATUS, type PStatus } from '../lib/providers';
+import { awayActive, fetchProviders, hasLocation, isOpen, P_ORDER, P_STATUS, type PStatus } from '../lib/providers';
+import { UNIT_LABEL } from '../lib/laundryOps';
 import { countServiceRequests } from '../lib/serviceRequests';
 
 type Tab = 'all' | PStatus | 'services';
@@ -20,6 +21,7 @@ export default function Providers() {
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [noLoc, setNoLoc] = useState(false);
   const canEdit = useAuth().can('providers', true);
 
   const setTab = (t: Tab) => {
@@ -37,6 +39,7 @@ export default function Providers() {
     const s = q.trim().toLowerCase();
     return (data ?? []).filter((p) => {
       if (tab !== 'all' && p.status !== tab) return false;
+      if (noLoc && hasLocation(p)) return false;
       if (!s) return true;
       return (
         p.business_name.toLowerCase().includes(s) ||
@@ -44,7 +47,8 @@ export default function Providers() {
         (p.owner?.phone ?? '').includes(s)
       );
     });
-  }, [data, tab, q]);
+  }, [data, tab, q, noLoc]);
+  const noLocCount = useMemo(() => (data ?? []).filter((p) => !hasLocation(p)).length, [data]);
 
   const open = (data ?? []).find((p) => p.id === openId) ?? null;
 
@@ -73,6 +77,11 @@ export default function Providers() {
         <button className={`tab${tab === 'services' ? ' on' : ''}`} onClick={() => setTab('services')}>
           طلبات الخدمات <span className="count">{reqCount ?? 0}</span>
         </button>
+        {tab !== 'services' ? (
+          <button className={`chip noloc-chip${noLoc ? ' on' : ''}`} onClick={() => setNoLoc((v) => !v)}>
+            <Ico e="📍" /> من غير موقع <span className="count">{noLocCount}</span>
+          </button>
+        ) : null}
       </div>
 
       {tab === 'services' ? (
@@ -96,7 +105,16 @@ export default function Providers() {
                   <div className="pcard-meta">
                     <span className={`badge t-${P_STATUS[p.status].tone}`}>{P_STATUS[p.status].label}</span>
                     {p.is_featured ? <span className="badge t-amber"><Ico e="⭐" /> مميز</span> : null}
-                    {!p.is_available ? <span className="badge t-gray">مش متاح</span> : null}
+                    {isOpen(p) ? (
+                      <span className="badge t-green">مفتوحة</span>
+                    ) : (
+                      <span className="badge t-gray" title={awayActive(p) ? 'مقفولة مؤقتاً' : undefined}>مقفولة</span>
+                    )}
+                    {!hasLocation(p) ? <span className="badge t-red" title="مش هتظهر «قريبة» في التطبيق"><Ico e="📍" /> مفيش موقع</span> : null}
+                  </div>
+                  <div className="pcard-ops muted small">
+                    <span>{p.price_from != null ? `من ${Number(p.price_from).toLocaleString('en-US')} ج / ${UNIT_LABEL[p.price_unit ?? 'piece']}` : 'من غير سعر'}</span>
+                    <span>نطاق {Number(p.service_radius_km)} كم</span>
                   </div>
                   <div className="pcard-foot">
                     <span><Ico e="★" /> {Number(p.rating_avg).toFixed(1)} <span className="muted">({p.rating_count})</span></span>

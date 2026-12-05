@@ -5,6 +5,7 @@ import { getMyPayments, getPayInfo, submitPayment, type PayMethod } from '../lib
 import { dateOnly, money, toNum } from '../lib/format';
 import { useToast } from '../lib/toast';
 import { Ico } from './Ico';
+import { SkText } from './Skeleton';
 
 const METHOD_AR: Record<PayMethod, string> = { vodafone_cash: 'فودافون كاش', instapay: 'انستاباي' };
 
@@ -83,7 +84,19 @@ export function PayDebt({ balance, onBack }: { balance: number; onBack: () => vo
       {/* 1) فين تحوّل */}
       <section className="card pay-card">
         <div className="pay-step"><span>١</span> حوّل على</div>
-        {info.isPending ? <div className="card-skel sm" /> : null}
+        {info.isPending ? (
+          <div className="pay-methods" aria-busy="true">
+            {[0, 1].map((i) => (
+              <div key={i} className="pay-method sk-static">
+                <span className="pm-logo sk" />
+                <span className="pm-txt">
+                  <b><SkText w={90} /></b>
+                  <bdi><SkText w={130} /></bdi>
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : null}
         {!info.isPending && !vf && !ip ? (
           <div className="hint"><Ico e="ℹ" /><span>بيانات التحويل لسه ماتحطتش — كلّم فريق تاسكاية.</span></div>
         ) : null}

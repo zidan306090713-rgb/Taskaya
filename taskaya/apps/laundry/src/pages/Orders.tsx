@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Ico } from '../components/Ico';
+import { SkText } from '../components/Skeleton';
 import { OrderPanel } from '../components/OrderPanel';
 import { StatusBadge } from '../components/StatusBadge';
 import { useUid } from '../lib/auth';
@@ -198,10 +199,10 @@ export default function Orders() {
                 <div className="col-head">
                   <i />
                   <b>{col.ar}</b>
-                  <span className="count">{(col.key === 'done' && closedTotal != null ? closedTotal : items.length).toLocaleString('ar-EG')}</span>
+                  <span className="count">{q.isPending ? <SkText w={10} /> : (col.key === 'done' && closedTotal != null ? closedTotal : items.length).toLocaleString('ar-EG')}</span>
                 </div>
                 <div className="col-body">
-                  {q.isPending ? <div className="card card-skel sm" /> : null}
+                  {q.isPending && !q.isError ? [0, 1, 2].map((i) => <OrderCardSkeleton key={i} compact />) : null}
                   {!q.isPending && !items.length ? <div className="col-empty">لا يوجد</div> : null}
                   {items.map((o) => (
                     <OrderCard key={o.id} compact {...cardProps(o)} />
@@ -214,7 +215,7 @@ export default function Orders() {
         </div>
       ) : (
         <div className="order-list">
-          {q.isPending && !q.isError ? [0, 1, 2, 3].map((i) => <div key={i} className="card card-skel" />) : null}
+          {q.isPending && !q.isError ? [0, 1, 2, 3].map((i) => <OrderCardSkeleton key={i} />) : null}
           {!q.isPending && !q.isError && shown.length === 0 ? (
             <div className="card empty">
               <span className="empty-ic"><Ico e={s ? '🔍' : '📥'} size={26} /></span>
@@ -235,6 +236,31 @@ export default function Orders() {
           <OrderPanel key={open.id + (quoteFirst ? 'q' : '')} o={open} initialMode={quoteFirst ? 'quote' : null} onClose={close} onDone={afterAction} />
         </>
       ) : null}
+    </div>
+  );
+}
+
+// هيكل كارت الطلب: نفس الكارت والسطور والفوتر لحد ما الطلبات توصل
+function OrderCardSkeleton({ compact }: { compact?: boolean }) {
+  return (
+    <div className={`card order-card sk-static${compact ? ' compact' : ''}`} aria-busy="true">
+      <div className="oc-top">
+        <span className="oc-num"><SkText w={40} /></span>
+        {compact ? <span className="oc-when"><SkText w={56} /></span> : <span className="sk" style={{ width: 84, height: 24, borderRadius: 999 }} />}
+      </div>
+      <div className="oc-title"><SkText w="55%" /></div>
+      <p className="oc-text">
+        <SkText w="92%" />
+        <br />
+        <SkText w="60%" />
+      </p>
+      <div className="oc-foot">
+        <div className="oc-meta">
+          <span><SkText w={70} /></span>
+          <span><SkText w={50} /></span>
+        </div>
+        <span className="sk" style={{ width: compact ? 82 : 110, height: 32, borderRadius: 10, flexShrink: 0 }} />
+      </div>
     </div>
   );
 }

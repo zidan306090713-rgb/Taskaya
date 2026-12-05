@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Ico } from '../components/Ico';
+import { SkText } from '../components/Skeleton';
 import { useUid } from '../lib/auth';
 import { updateLaundry, uploadLaundryImage, type Laundry, type LaundryEdit, type PriceUnit } from '../lib/data';
 import { money, toNum } from '../lib/format';
@@ -18,7 +19,7 @@ export default function Profile() {
           <h1>بيانات المغسلة</h1>
         </div>
       </div>
-      {q.isPending ? <div className="card card-skel tall" /> : null}
+      {q.isPending ? <ProfileSkeleton /> : null}
       {q.isError ? (
         <div className="card empty">
           <Ico e="⚠" size={28} />
@@ -40,6 +41,56 @@ export default function Profile() {
 }
 
 const STATUS_AR: Record<string, string> = { approved: 'مفعّلة', pending: 'تحت المراجعة', rejected: 'مرفوضة', suspended: 'موقوفة' };
+
+// هيكل الصفحة لحد ما بيانات المغسلة توصل: نفس الأقسام بعناوينها الحقيقية + خانات + المعاينة
+function SkField({ tall }: { tall?: boolean }) {
+  return (
+    <div className="field">
+      <span><SkText w={100} /></span>
+      <span className="sk" style={{ height: tall ? 88 : 46, borderRadius: 12 }} />
+    </div>
+  );
+}
+
+function ProfileSkeleton() {
+  return (
+    <div className="profile" aria-busy="true">
+      <div className="profile-main">
+        <div className="card open-card sk-static">
+          <span className="oc-ic sk" />
+          <div>
+            <b><SkText w={170} /></b>
+            <span className="muted small"><SkText w="70%" /></span>
+          </div>
+        </div>
+        <Section e="🏪" title="البيانات الأساسية" sub="اسم ووصف واضحين بيخلّوا العميل يختارك">
+          <SkField />
+          <SkField tall />
+          <div className="two"><SkField /><SkField /></div>
+          <SkField tall />
+        </Section>
+        <Section e="🏷" title="الأسعار" sub="السعر ده بيظهر للعميل كبداية، والسعر النهائي بيتبعت في عرض السعر">
+          <div className="two"><SkField /><SkField /></div>
+        </Section>
+      </div>
+      <aside className="preview-wrap">
+        <div className="eyebrow"><Ico e="📱" /> كده العميل شايفك في التطبيق</div>
+        <div className="card preview">
+          <div className="pv-cover sk" style={{ borderRadius: 0 }} />
+          <div className="pv-body">
+            <span className="pv-logo sk" style={{ display: 'block' }} />
+            <b className="pv-name"><SkText w={140} /></b>
+            <p className="pv-desc"><SkText w={200} /></p>
+            <div className="hero-tags">
+              <span className="sk" style={{ width: 54, height: 24, borderRadius: 999 }} />
+              <span className="sk" style={{ width: 70, height: 24, borderRadius: 999 }} />
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+}
 
 function Section({ e, title, sub, children }: { e: string; title: string; sub?: string; children: ReactNode }) {
   return (

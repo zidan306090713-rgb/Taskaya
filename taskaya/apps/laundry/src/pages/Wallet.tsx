@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { MyPayments, PayDebt } from '../components/PayDebt';
 import { Ico } from '../components/Ico';
+import { SkText } from '../components/Skeleton';
 import type { LedgerRow } from '../lib/data';
 import { dateOnly, money } from '../lib/format';
 import { useLedger } from '../lib/queries';
@@ -73,17 +74,17 @@ export default function WalletPage() {
         <div className="wh-label">
           <Ico e="💰" /> {owes ? 'المطلوب منك لتاسكاية' : credit ? 'ليك عند تاسكاية' : 'رصيدك'}
         </div>
-        <div className="wh-num">{q.isPending ? '…' : money(Math.abs(balance))}</div>
-        {!owes ? <p className="wh-note">مفيش عليك أي مبالغ دلوقتي.</p> : null}
+        <div className="wh-num">{q.isPending ? <SkText w={170} /> : money(Math.abs(balance))}</div>
+        {q.isPending ? <p className="wh-note"><SkText w={180} /></p> : !owes ? <p className="wh-note">مفيش عليك أي مبالغ دلوقتي.</p> : null}
         {owes ? (
           <button className="wh-pay" onClick={() => setParams({ pay: '1' })}>
             <Ico e="📤" /> سدّد المديونية
           </button>
         ) : null}
         <div className="wh-stats">
-          <div><span>عمولات الشهر ده</span><b>{money(monthCommission)}</b></div>
-          <div><span>إجمالي اللي سدّدته</span><b>{money(paidTotal)}</b></div>
-          <div><span>آخر تسديد</span><b>{lastPaid ? dateOnly(lastPaid.createdAt) : '—'}</b></div>
+          <div><span>عمولات الشهر ده</span><b>{q.isPending ? <SkText w={80} /> : money(monthCommission)}</b></div>
+          <div><span>إجمالي اللي سدّدته</span><b>{q.isPending ? <SkText w={80} /> : money(paidTotal)}</b></div>
+          <div><span>آخر تسديد</span><b>{q.isPending ? <SkText w={80} /> : lastPaid ? dateOnly(lastPaid.createdAt) : '—'}</b></div>
         </div>
       </div>
 
@@ -105,7 +106,24 @@ export default function WalletPage() {
           <button className="btn ghost" onClick={() => void q.refetch()}>حاول تاني</button>
         </div>
       ) : null}
-      {q.isPending && !q.isError ? <div className="card card-skel" /> : null}
+      {q.isPending && !q.isError ? (
+        <section className="card ledger" aria-busy="true">
+          <div className="l-month">
+            <b><SkText w={90} /></b>
+            <span className="muted small"><SkText w={44} /></span>
+          </div>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="l-row">
+              <span className="l-ic sk" />
+              <div className="l-txt">
+                <b><SkText w={`${50 - (i % 3) * 8}%`} /></b>
+                <span className="muted small"><SkText w={110} /></span>
+              </div>
+              <span className="l-amt"><SkText w={70} /></span>
+            </div>
+          ))}
+        </section>
+      ) : null}
       {!q.isPending && !q.isError && shown.length === 0 ? (
         <div className="card empty">
           <span className="empty-ic"><Ico e="🧾" size={26} /></span>

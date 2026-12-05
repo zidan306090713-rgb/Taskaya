@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { Ico } from '../components/Ico';
+import { SkText } from '../components/Skeleton';
 import type { Order } from '../lib/data';
 import { ago, money } from '../lib/format';
 import { useLaundry, useLedger, useOrders } from '../lib/queries';
@@ -38,6 +39,9 @@ function lastWeek(list: Order[], counts?: number[]) {
   }
   return days;
 }
+
+// ارتفاعات أعمدة الهيكل لحد ما الأرقام توصل
+const SK_H = [40, 65, 30, 80, 55, 70, 45];
 
 export default function Dashboard() {
   const nav = useNavigate();
@@ -123,8 +127,12 @@ export default function Dashboard() {
           <div className="kpi-n">{loading ? <span className="skel-line" /> : money(revenue)}</div>
           <div className="kpi-label">إيراد الشهر ده</div>
           <div className="kpi-hint">
-            {doneMonth.length.toLocaleString('ar-EG')} طلب اتسلّم
-            {ledger.data && balance > 0.004 ? ` · عليك ${money(balance)} عمولة` : ''}
+            {loading ? <SkText w={110} /> : (
+              <>
+                {doneMonth.length.toLocaleString('ar-EG')} طلب اتسلّم
+                {ledger.data && balance > 0.004 ? ` · عليك ${money(balance)} عمولة` : ''}
+              </>
+            )}
           </div>
         </Link>
       </div>
@@ -139,7 +147,20 @@ export default function Dashboard() {
             </div>
             {fresh.length ? <span className="count hot">{fresh.length.toLocaleString('ar-EG')}</span> : null}
           </div>
-          {loading ? [0, 1, 2].map((i) => <div key={i} className="row-skel" />) : null}
+          {loading ? (
+            <div className="action-list" aria-busy="true">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="action-row sk-static">
+                  <span className="ar-num"><SkText w={34} /></span>
+                  <span className="ar-main">
+                    <b><SkText w={`${45 - i * 8}%`} /></b>
+                    <span className="ar-text"><SkText w={`${75 - i * 10}%`} /></span>
+                  </span>
+                  <span className="ar-cta"><SkText w={70} /></span>
+                </div>
+              ))}
+            </div>
+          ) : null}
           {!loading && !fresh.length ? (
             <div className="all-clear">
               <span className="ac-ic"><Ico e="✓" size={22} /></span>
@@ -186,7 +207,7 @@ export default function Dashboard() {
                     {s.ar}
                   </span>
                   <span className="st-bar"><span style={{ width: `${(s.n / stageMax) * 100}%`, background: statusOf(s.statuses[0]).color }} /></span>
-                  <b className="st-n">{s.n.toLocaleString('ar-EG')}</b>
+                  <b className="st-n">{loading ? <SkText w={16} /> : s.n.toLocaleString('ar-EG')}</b>
                 </Link>
               ))}
             </div>
@@ -197,15 +218,15 @@ export default function Dashboard() {
             <div className="block-head">
               <div>
                 <h2>الطلبات في آخر ٧ أيام</h2>
-                <p>{weekTotal.toLocaleString('ar-EG')} طلب وصلك</p>
+                <p>{loading ? <SkText w={90} /> : `${weekTotal.toLocaleString('ar-EG')} طلب وصلك`}</p>
               </div>
             </div>
-            <div className="week" role="img" aria-label={week.map((d) => `${d.full}: ${d.n}`).join('، ')}>
+            <div className={`week${loading ? ' loading' : ''}`} role="img" aria-label={week.map((d) => `${d.full}: ${d.n}`).join('، ')}>
               {week.map((d, i) => (
                 <div key={i} className={`wk${i === 6 ? ' today' : ''}`}>
                   <span className="wk-tip">{d.full}<b>{d.n.toLocaleString('ar-EG')} طلب</b></span>
                   <span className="wk-track">
-                    <span className="wk-bar" style={{ height: `${Math.max(d.n ? 8 : 2, (d.n / weekMax) * 100)}%` }} />
+                    <span className="wk-bar" style={{ height: loading ? `${SK_H[i % 7]}%` : `${Math.max(d.n ? 8 : 2, (d.n / weekMax) * 100)}%` }} />
                   </span>
                   <span className="wk-day">{d.label}</span>
                 </div>

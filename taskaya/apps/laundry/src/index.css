@@ -218,11 +218,11 @@ bdi { unicode-bidi: isolate; }
 .empty { display: grid; justify-items: center; gap: 8px; padding: 44px 20px; text-align: center; color: var(--muted); }
 .empty b { color: var(--ink); font-size: 16px; }
 .empty-ic { width: 54px; height: 54px; border-radius: 18px; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); }
-.card-skel { height: 124px; animation: shimmer 1.4s ease-in-out infinite; }
+.card-skel { height: 124px; animation: shimmer 1.5s ease-in-out infinite; }
 .card-skel.sm { height: 96px; }
 .card-skel.tall { height: 460px; }
-.skel-line { display: inline-block; width: 64px; height: 28px; border-radius: 8px; background: var(--surface-2); animation: shimmer 1.4s ease-in-out infinite; }
-.row-skel { height: 64px; margin: 8px 0; border-radius: 14px; background: var(--surface-2); animation: shimmer 1.4s ease-in-out infinite; }
+.skel-line { display: inline-block; width: 64px; height: 0.8em; vertical-align: middle; border-radius: 8px; background: var(--surface-2); animation: shimmer 1.5s ease-in-out infinite; }
+.row-skel { height: 64px; margin: 8px 0; border-radius: 14px; background: var(--surface-2); animation: shimmer 1.5s ease-in-out infinite; }
 .banner { display: flex; align-items: flex-start; gap: 12px; padding: 14px 18px; border-radius: 16px; }
 .banner > div { display: grid; gap: 2px; font-size: 14px; }
 .banner.warn { background: var(--warn-soft); color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 25%, transparent); }
@@ -988,3 +988,12 @@ kbd { min-width: 22px; height: 22px; padding: 0 6px; display: inline-grid; place
 .oc-rate { display: inline-flex; align-items: center; margin-inline-start: 4px; padding: 0 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800; color: #B45309; background: rgba(245,158,11,0.14); }
 [data-theme="dark"] .cr-chip:not(.new), [data-theme="dark"] .oc-rate { color: #FBBF24; }
 .load-more { justify-self: center; align-self: center; margin-top: 6px; }
+
+/* هياكل جوه التصميم الحقيقي (نفس الكلاسات = نفس المقاسات): نبضة هادية 1.5 ثانية زي التطبيق والأدمن */
+:where(.sk) { display: block; border-radius: 8px; }
+.sk { background: color-mix(in srgb, var(--muted) 18%, transparent); animation: shimmer 1.5s ease-in-out infinite; }
+.sk.sk-txt { display: inline-block; height: 0.8em; vertical-align: middle; border-radius: 6px; max-width: 100%; }
+.sk-static { pointer-events: none; cursor: default; }
+.sk-static::before { display: none; }
+.wallet-hero .sk { background: rgba(255,255,255,0.28); }
+.week.loading .wk-bar { background: color-mix(in srgb, var(--muted) 22%, transparent); animation: shimmer 1.5s ease-in-out infinite; }

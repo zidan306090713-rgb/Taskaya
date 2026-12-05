@@ -1,13 +1,13 @@
 import { Skeleton } from '../components/Skeleton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Ico } from '../components/Ico';
 import PaymentsTab, { PayCount } from '../components/PaymentsTab';
 import { useAuth } from '../lib/auth';
 import { money } from '../lib/bookings';
 import {
-  addEntry, deleteRule, fetchOverview, fetchRules, fetchStatement, LEDGER_LABEL, previewRate, rpcError,
-  saveRule, toNum, type BalanceRow, type EntryKind, type Rule,
+  addDays, addEntry, deleteRule, fetchOverview, fetchRules, fetchStatement, fetchWeek, LEDGER_LABEL, previewRate, rpcError,
+  saveRule, toNum, weekLabel, weekShort, weekStartOf, type BalanceRow, type EntryKind, type Rule, type WeekRow,
 } from '../lib/commission';
 
 const DAYS = [7, 30, 90];
@@ -32,19 +32,41 @@ function Kpi({ icon, label, value, sub, tone }: { icon: string; label: string; v
 }
 
 export default function Commission() {
-  const [tab, setTab] = useState<'balances' | 'rules' | 'payments'>('balances');
+  const [tab, setTab] = useState<'week' | 'balances' | 'rules' | 'payments'>('week');
   const [days, setDays] = useState(30);
   const [q, setQ] = useState('');
-  const [openId, setOpenId] = useState<string | null>(null);
-  const { data, isLoading, error } = useQuery({ queryKey: ['commission', days], queryFn: () => fetchOverview(days) });
+  const [openP, setOpenP] = useState<BalanceRow | null>(null);
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['commission', days],
+    queryFn: () => fetchOverview(days),
+    enabled: tab !== 'week',
+  });
 
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
     return (data?.providers ?? []).filter((p) => !s || p.name.toLowerCase().includes(s));
   }, [data, q]);
 
-  const open = data?.providers.find((p) => p.id === openId) ?? null;
-  if (open) return <Statement p={open} onBack={() => setOpenId(null)} />;
+  if (openP) return <Statement p={openP} onBack={() => setOpenP(null)} />;
+
+  const tabs = (
+    <div className="tabs">
+      <button className={`tab${tab === 'week' ? ' on' : ''}`} onClick={() => setTab('week')}>التسوية الأسبوعية</button>
+      <button className={`tab${tab === 'balances' ? ' on' : ''}`} onClick={() => setTab('balances')}>أرصدة المغاسل</button>
+      <button className={`tab${tab === 'rules' ? ' on' : ''}`} onClick={() => setTab('rules')}>شرائح العمولة</button>
+      <button className={`tab${tab === 'payments' ? ' on' : ''}`} onClick={() => setTab('payments')}>طلبات السداد <PayCount /></button>
+    </div>
+  );
+
+  if (tab === 'week') {
+    return (
+      <>
+        <h1 className="page-title">التسوية</h1>
+        {tabs}
+        <WeekTab onStatement={setOpenP} />
+      </>
+    );
+  }
 
   return (
     <>
@@ -67,11 +89,7 @@ export default function Commission() {
         <Kpi icon="✅" label={`اتسدد في آخر ${days} يوم`} value={money(data?.settled)} />
       </div>
 
-      <div className="tabs">
-        <button className={`tab${tab === 'balances' ? ' on' : ''}`} onClick={() => setTab('balances')}>أرصدة المغاسل</button>
-        <button className={`tab${tab === 'rules' ? ' on' : ''}`} onClick={() => setTab('rules')}>شرائح العمولة</button>
-        <button className={`tab${tab === 'payments' ? ' on' : ''}`} onClick={() => setTab('payments')}>طلبات السداد <PayCount /></button>
-      </div>
+      {tabs}
 
       {tab === 'payments' ? <PaymentsTab /> : tab === 'rules' ? <Rules /> : (
         <>
@@ -86,7 +104,7 @@ export default function Commission() {
                 <thead><tr><th>المغسلة</th><th>الرصيد</th><th>آخر حركة</th></tr></thead>
                 <tbody>
                   {shown.map((p) => (
-                    <tr key={p.id} className="cm-row" onClick={() => setOpenId(p.id)}>
+                    <tr key={p.id} className="cm-row" onClick={() => setOpenP(p)}>
                       <td><b>{p.name}</b></td>
                       <td><BalanceTag v={p.balance} /></td>
                       <td className="muted small">{fmtDate(p.last_at)}</td>
@@ -99,6 +117,176 @@ export default function Commission() {
         </>
       )}
     </>
+  );
+}
+
+// ---------- التسوية الأسبوعية ----------
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const num = (n: number) => r2(n).toLocaleString('en-US');
+
+function Closing({ v }: { v: number }) {
+  if (Math.abs(v) < 0.005) return <span className="badge t-gray">مسوّاة</span>;
+  return v > 0
+    ? <span className="badge t-red">عليها {money(v)}</span>
+    : <span className="badge t-green">ليها {money(-v)}</span>;
+}
+
+function weekMessage(r: WeekRow, start: string) {
+  const due = r.closing > 0 ? `المطلوب ${num(r.closing)} ج` : r.closing < 0 ? `ليكي ${num(-r.closing)} ج` : 'الحساب متسوّي';
+  return `حساب ${r.name} عن أسبوع ${weekShort(start)}: عمولة ${num(r.commission)}، كوبونات −${num(-r.coupon_credit)}، مدفوع ${num(-r.paid)}، ${due}`;
+}
+
+function downloadCsv(rows: WeekRow[], start: string) {
+  const head = ['المغسلة', 'الموبايل', 'طلبات اتسلّمت', 'المبيعات', 'العمولة', 'كوبونات', 'اتدفع', 'تسويات', 'رصيد قبل', 'صافي الأسبوع', 'الرصيد'];
+  const cell = (v: string | number | null) => {
+    const t = String(v ?? '');
+    return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  };
+  const lines = [head, ...rows.map((r) => [
+    r.name, r.phone, r.orders_done, r2(r.sales), r2(r.commission), r2(r.coupon_credit), r2(-r.paid), r2(r.adjustments),
+    r2(r.opening), r2(r.week_net), r2(r.closing),
+  ])].map((l) => l.map(cell).join(','));
+  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `taskaya-settlement-${start}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function WeekTab({ onStatement }: { onStatement: (p: BalanceRow) => void }) {
+  const [thisWeek] = useState(() => weekStartOf());
+  const [start, setStart] = useState(thisWeek);
+  const [payId, setPayId] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const canMoney = useAuth().can('money', true);
+  const { data, isLoading, error } = useQuery({ queryKey: ['week', start], queryFn: () => fetchWeek(start) });
+  const rows = data ?? [];
+
+  const sum = (f: (r: WeekRow) => number) => rows.reduce((a, r) => a + f(r), 0);
+  const copy = async (r: WeekRow) => {
+    try {
+      await navigator.clipboard.writeText(weekMessage(r, start));
+      setCopied(r.provider_id);
+      setTimeout(() => setCopied((c) => (c === r.provider_id ? null : c)), 1800);
+    } catch {
+      window.prompt('انسخ الرسالة', weekMessage(r, start));
+    }
+  };
+
+  return (
+    <>
+      <div className="wk-bar">
+        <button className="icon-btn wk-arrow" title="الأسبوع اللي فات" onClick={() => setStart(addDays(start, -7))}>›</button>
+        <b className="wk-label">{weekLabel(start)}</b>
+        <button className="icon-btn wk-arrow" title="الأسبوع اللي بعده" disabled={start >= thisWeek}
+          onClick={() => setStart(addDays(start, 7))}>‹</button>
+        {start !== thisWeek ? <button className="chip" onClick={() => setStart(thisWeek)}>الأسبوع ده</button> : null}
+        <span className="wk-grow" />
+        <button className="btn btn-neutral cm-mini" disabled={!rows.length} onClick={() => downloadCsv(rows, start)}>
+          <Ico e="⬇️" /> تصدير CSV
+        </button>
+      </div>
+
+      {error ? <div className="alert">تعذّر التحميل: {rpcError(error)}</div> : null}
+
+      <div className="cm-kpis">
+        <Kpi icon="💰" label="عمولة الأسبوع" value={money(sum((r) => r.commission))}
+          sub={data ? `${sum((r) => r.orders_done)} طلب اتسلّم · مبيعات ${money(sum((r) => r.sales))}` : undefined} />
+        <Kpi icon="🎟️" label="كوبونات على تاسكاية" value={money(-sum((r) => r.coupon_credit))} tone="green" />
+        <Kpi icon="✅" label="اتدفع" value={money(-sum((r) => r.paid))} />
+        <Kpi icon="⏳" label="الباقي على المغاسل" value={money(sum((r) => Math.max(r.closing, 0)))} tone="red" />
+      </div>
+
+      {isLoading ? <Skeleton kind="table" /> : null}
+      {data && rows.length === 0 ? <div className="card muted">مفيش حركات في الأسبوع ده</div> : null}
+      {rows.length ? (
+        <div className="card cm-scroll">
+          <table className="cm-table">
+            <thead>
+              <tr>
+                <th>المغسلة</th><th>طلبات اتسلّمت</th><th>المبيعات</th><th>العمولة</th><th>كوبونات</th>
+                <th>اتدفع</th><th>رصيد قبل</th><th>صافي الأسبوع</th>
+                <th>{start === thisWeek ? 'الرصيد دلوقتي' : 'الرصيد آخر الأسبوع'}</th><th />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <Fragment key={r.provider_id}>
+                  <tr>
+                    <td>
+                      <b>{r.name}</b>
+                      {r.phone ? <div className="muted small" dir="ltr">{r.phone}</div> : null}
+                    </td>
+                    <td className="num">{r.orders_done}</td>
+                    <td className="num">{money(r.sales)}</td>
+                    <td className="num">{money(r.commission)}</td>
+                    <td className="num">{r.coupon_credit ? `−${money(-r.coupon_credit)}` : '—'}</td>
+                    <td className="num">{r.paid ? money(-r.paid) : '—'}</td>
+                    <td className="num">{money(r.opening)}</td>
+                    <td className="num">{money(r.week_net)}</td>
+                    <td><Closing v={r.closing} /></td>
+                    <td>
+                      <div className="wk-acts">
+                        {canMoney && Math.abs(r.closing) >= 0.005 ? (
+                          <button className="btn btn-primary cm-mini" onClick={() => setPayId(payId === r.provider_id ? null : r.provider_id)}>
+                            تسجيل دفعة
+                          </button>
+                        ) : null}
+                        <button className="btn btn-neutral cm-mini" onClick={() => onStatement({
+                          id: r.provider_id, name: r.name, kind: 'individual', logo_url: r.logo_url, balance: r.closing, last_at: null,
+                        })}>كشف الحساب</button>
+                        <button className="btn btn-neutral cm-mini" onClick={() => void copy(r)}>
+                          {copied === r.provider_id ? 'اتنسخت ✓' : 'نسخ رسالة'}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  {payId === r.provider_id ? (
+                    <tr><td colSpan={10}><PayRow r={r} start={start} onDone={() => setPayId(null)} /></td></tr>
+                  ) : null}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+// دفعة من المغسلة (عليها) = settlement ، تحويل للمغسلة (ليها) = payout
+function PayRow({ r, start, onDone }: { r: WeekRow; start: string; onDone: () => void }) {
+  const qc = useQueryClient();
+  const kind: EntryKind = r.closing > 0 ? 'settlement' : 'payout';
+  const [amount, setAmount] = useState(String(r2(Math.abs(r.closing))));
+  const [note, setNote] = useState(`تسوية أسبوع ${weekShort(start)}`);
+  const [err, setErr] = useState('');
+  const save = useMutation({
+    mutationFn: () => {
+      const n = toNum(amount);
+      if (!(n > 0)) throw new Error('BAD_AMOUNT');
+      return addEntry(r.provider_id, kind, n, note);
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['week'] });
+      void qc.invalidateQueries({ queryKey: ['commission'] });
+      void qc.invalidateQueries({ queryKey: ['statement', r.provider_id] });
+      onDone();
+    },
+    onError: (e) => setErr(rpcError(e)),
+  });
+  return (
+    <div className="cm-form-row">
+      <span className="muted small">{kind === 'settlement' ? 'المغسلة دفعت' : 'حوّلنا للمغسلة'}</span>
+      <input className="inp" inputMode="decimal" placeholder="المبلغ" value={amount} onChange={(e) => setAmount(e.target.value)} />
+      <input className="inp" placeholder="ملاحظة" value={note} onChange={(e) => setNote(e.target.value)} />
+      <button className="btn btn-primary cm-mini" disabled={save.isPending || !amount.trim()} onClick={() => save.mutate()}>
+        {save.isPending ? '…' : 'تسجيل'}
+      </button>
+      <button className="btn btn-neutral cm-mini" onClick={onDone}>إلغاء</button>
+      {err ? <div className="cm-err">{err}</div> : null}
+    </div>
   );
 }
 
@@ -124,6 +312,7 @@ function Statement({ p, onBack }: { p: BalanceRow; onBack: () => void }) {
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['statement', p.id] });
     void qc.invalidateQueries({ queryKey: ['commission'] });
+    void qc.invalidateQueries({ queryKey: ['week'] });
   };
   const add = useMutation({
     mutationFn: () => {

@@ -24,7 +24,7 @@ export default function Bookings() {
   const [laundry, setLaundry] = useState('');
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, dataUpdatedAt } = useQuery({
     queryKey: ['bookings', days],
     queryFn: () => fetchBookings(days),
     refetchInterval: 60_000,
@@ -62,7 +62,7 @@ export default function Bookings() {
 
   const shown = tab === 'all' ? base : base.filter((b) => stageOf(b.status) === tab);
   const open = (data ?? []).find((b) => b.id === openId) ?? null;
-  const now = Date.now();
+  const now = dataUpdatedAt; // بيتحدث كل دقيقة مع الطلبات
 
   return (
     <>

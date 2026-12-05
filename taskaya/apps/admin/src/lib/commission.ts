@@ -104,3 +104,51 @@ export function rpcError(e: unknown): string {
   if (m.includes('row-level security')) return 'مالكش صلاحية تعدّل ده';
   return m;
 }
+
+// ---------- التسوية الأسبوعية: السبت 00:00 → السبت اللي بعده (توقيت القاهرة) ----------
+export type WeekRow = {
+  provider_id: string; name: string; logo_url: string | null; phone: string | null;
+  orders_done: number; sales: number; commission: number; coupon_credit: number;
+  paid: number; adjustments: number; opening: number; week_net: number; closing: number;
+};
+
+const cairoDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' });
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+
+export function addDays(day: string, n: number) {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return iso(d);
+}
+
+// أول يوم (سبت) في أسبوع التاريخ ده — 'YYYY-MM-DD'
+export function weekStartOf(date: Date = new Date()) {
+  const day = cairoDay.format(date);
+  const dow = new Date(`${day}T00:00:00Z`).getUTCDay(); // 6 = سبت
+  return addDays(day, -((dow + 1) % 7));
+}
+
+const wdFmt = new Intl.DateTimeFormat('ar-EG', { timeZone: 'UTC', weekday: 'long' });
+const shortFmt = new Intl.DateTimeFormat('ar-EG', { timeZone: 'UTC', day: 'numeric', month: 'long', numberingSystem: 'latn' });
+const at = (day: string) => new Date(`${day}T00:00:00Z`);
+const dayFmt = { format: (d: Date) => `${wdFmt.format(d)} ${shortFmt.format(d)}` };
+
+// "السبت 29 نوفمبر ← الجمعة 5 ديسمبر"
+export function weekLabel(start: string) {
+  return `${dayFmt.format(at(start))} ← ${dayFmt.format(at(addDays(start, 6)))}`;
+}
+// "29 نوفمبر – 5 ديسمبر" (للرسالة والملاحظة)
+export function weekShort(start: string) {
+  return `${shortFmt.format(at(start))} – ${shortFmt.format(at(addDays(start, 6)))}`;
+}
+
+export async function fetchWeek(weekStart: string): Promise<WeekRow[]> {
+  const { data, error } = await supabase.rpc('admin_weekly_settlement', { p_week_start: weekStart });
+  if (error) throw error;
+  const n = (v: unknown) => Number(v ?? 0);
+  return ((data ?? []) as WeekRow[]).map((r) => ({
+    ...r,
+    orders_done: n(r.orders_done), sales: n(r.sales), commission: n(r.commission), coupon_credit: n(r.coupon_credit),
+    paid: n(r.paid), adjustments: n(r.adjustments), opening: n(r.opening), week_net: n(r.week_net), closing: n(r.closing),
+  }));
+}

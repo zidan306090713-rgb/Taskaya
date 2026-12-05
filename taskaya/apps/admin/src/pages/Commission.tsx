@@ -228,7 +228,7 @@ function WeekTab({ onStatement }: { onStatement: (p: BalanceRow) => void }) {
                     <td><Closing v={r.closing} /></td>
                     <td>
                       <div className="wk-acts">
-                        {canMoney && Math.abs(r.closing) >= 0.005 ? (
+                        {canMoney && start === thisWeek && Math.abs(r.closing) >= 0.005 ? (
                           <button className="btn btn-primary cm-mini" onClick={() => setPayId(payId === r.provider_id ? null : r.provider_id)}>
                             تسجيل دفعة
                           </button>

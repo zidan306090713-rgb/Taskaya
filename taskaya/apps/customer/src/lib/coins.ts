@@ -55,7 +55,6 @@ export async function cachedCoins(): Promise<CoinsState | null> {
 
 export async function getCoins(force = false): Promise<CoinsState> {
   const cached = await cachedCoins();
-  if (!force && cached && typeof cached.points === 'number' && cached.claimed_today && cached.today === cairoToday()) return cached;
   const { data, error } = await supabase.rpc('coins_state');
   if (error) throw error;
   return save(await myId(), data as CoinsState);

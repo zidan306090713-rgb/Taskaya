@@ -1,8 +1,8 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Award, Ban, BadgeCheck, Banknote, Bell, Bug, Building2, CalendarDays, Car, CheckCheck, Circle, CircleCheck,
-  ClipboardList, Clock, Construction, Crown, Dices, Droplets, Eye, FileText, Hammer, Hourglass, House,
-  Image as ImageIcon, ImagePlus, KeyRound, Layers, LayoutGrid, Leaf, Lock, LogOut, MapPin, Megaphone, MessageSquare, Moon,
+  ClipboardList, Clock, Construction, Crown, Dices, Droplets, Eye, EyeOff, FileText, Hammer, Hourglass, House,
+  Image as ImageIcon, ImagePlus, KeyRound, Layers, LocateFixed, LayoutGrid, Leaf, Lock, LogOut, MapPin, Megaphone, MessageSquare, Moon,
   Package, Paintbrush, Palette, Pencil, Phone, Plus, Search, Shirt, Smartphone, Snowflake, Sparkles, Star, Trash2,
   Settings, TrendingUp, TriangleAlert, Truck, User, Users, Wallet, WashingMachine, Wrench, X, Zap,
 } from 'lucide-react';
@@ -20,7 +20,7 @@ const MAP: Record<string, LucideIcon> = {
   '💧': Droplets, '✨': Sparkles, '❄': Snowflake, '🔨': Hammer, '🖌': Paintbrush, '🌿': Leaf, '🐞': Bug,
   '🚗': Car, '👕': Shirt, '📦': Package, '🔲': LayoutGrid,
   // المغاسل
-  '🧺': WashingMachine, '⚙': Settings, '🚚': Truck,
+  '🧺': WashingMachine, '⚙': Settings, '🚚': Truck, '🎯': LocateFixed, '🙈': EyeOff,
 };
 
 export function Ico({ e, size = '1.15em', className = '' }: { e: string | null | undefined; size?: number | string; className?: string }) {

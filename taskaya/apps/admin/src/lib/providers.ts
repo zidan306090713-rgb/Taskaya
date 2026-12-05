@@ -13,6 +13,14 @@ export type Provider = {
   is_verified: boolean;
   is_featured: boolean;
   is_available: boolean;
+  away_until: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  service_radius_km: number;
+  price_from: number | null;
+  price_unit: 'piece' | 'sqm' | null;
+  hours: string | null;
+  how_it_works: string | null;
   rating_avg: number;
   rating_count: number;
   rejection_reason: string | null;
@@ -26,7 +34,6 @@ export type Provider = {
     is_active: boolean;
     service: { name_ar: string } | null;
   }[];
-  coverage: { area: { name_ar: string } | null }[];
 };
 
 export const P_STATUS: Record<PStatus, { label: string; tone: string }> = {
@@ -50,10 +57,10 @@ export const P_ACTIONS: Record<PStatus, PAction[]> = {
 };
 
 const SELECT = `id, business_name, description, logo_url, cover_url, business_address, status,
-  is_verified, is_featured, is_available, rating_avg, rating_count, rejection_reason, created_at,
+  is_verified, is_featured, is_available, away_until, latitude, longitude, service_radius_km, price_from, price_unit,
+  hours, how_it_works, rating_avg, rating_count, rejection_reason, created_at,
   owner:profiles!provider_profiles_id_fkey(full_name, phone, email),
-  services:provider_services(id, title, base_price, pricing_model, is_active, service:services(name_ar)),
-  coverage:provider_coverage(area:service_areas(name_ar))`;
+  services:provider_services(id, title, base_price, pricing_model, is_active, service:services(name_ar))`;
 
 export async function fetchProviders(): Promise<Provider[]> {
   const { data, error } = await supabase.from('provider_profiles').select(SELECT).order('created_at', { ascending: false });
@@ -65,3 +72,8 @@ export async function updateProvider(id: string, patch: Record<string, unknown>)
   const { error } = await supabase.from('provider_profiles').update(patch).eq('id', id);
   if (error) throw error;
 }
+
+// مقفولة مؤقتاً لحد تاريخ في المستقبل؟
+export const awayActive = (p: Pick<Provider, 'away_until'>) => !!p.away_until && new Date(p.away_until).getTime() > Date.now();
+export const isOpen = (p: Pick<Provider, 'is_available' | 'away_until'>) => p.is_available && !awayActive(p);
+export const hasLocation = (p: Pick<Provider, 'latitude' | 'longitude'>) => p.latitude != null && p.longitude != null;

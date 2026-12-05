@@ -775,3 +775,23 @@ button.pt-row:hover { border-color: var(--accent-border); transform: translateY(
 .pt-badge.approved { background: color-mix(in srgb, #16A34A 14%, transparent); color: #15803D; }
 .pt-badge.rejected { background: var(--danger-bg); color: var(--danger); }
 .tab .count-pill { margin-inline-start: 6px; }
+
+/* ===== المرحلة ج — المغاسل: الموقع والتشغيل، التقييمات (2026-12-05) ===== */
+.lops { display: grid; gap: 10px; margin-bottom: 14px; }
+.mp-map { height: 280px; border-radius: 24px; overflow: hidden; border: 1px solid var(--card-border); background: var(--surface); z-index: 0; }
+.mp-map .leaflet-control-attribution { font-size: 10px; }
+.mp-pin { background: none; border: 0; }
+.mp-pin span { display: block; width: 28px; height: 28px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: linear-gradient(135deg, var(--grad-a), var(--grad-b)); border: 3px solid #fff; box-shadow: 0 4px 12px rgba(11, 27, 63, .35); }
+.lops-coords { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; }
+.lops-coords > span { display: inline-flex; align-items: center; gap: 6px; }
+.lops-none { color: var(--danger); }
+.lops-row { display: flex; align-items: center; gap: 8px; }
+.lops-row > .inp { flex: 1; min-width: 0; }
+.lops-row > .btn { flex-shrink: 0; white-space: nowrap; }
+.lops-msg { margin-top: -4px; }
+.lops .field { margin-bottom: 0; }
+.field input.lops-range { flex: 1; padding: 0; height: auto; border: 0; background: none; box-shadow: none; accent-color: var(--accent); }
+.lops-num { flex: 0 0 90px !important; text-align: center; }
+.away-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, #F59E0B 14%, transparent); color: #B45309; font-size: 14px; }
+.away-note > span { display: inline-flex; align-items: center; gap: 6px; }
+[data-theme='dark'] .away-note { color: #FBBF24; }

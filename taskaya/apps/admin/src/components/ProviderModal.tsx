@@ -5,7 +5,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { fmtDate, friendlyError, money, PRICING } from '../lib/bookings';
-import { P_ACTIONS, P_STATUS, updateProvider, type PAction, type Provider } from '../lib/providers';
+import { awayActive, P_ACTIONS, P_STATUS, updateProvider, type PAction, type Provider } from '../lib/providers';
+import { opsFrom, opsPatch, type Ops } from '../lib/laundryOps';
+import LaundryOps from './LaundryOps';
 
 export function ProviderLogo({ p, size }: { p: Provider; size: number }) {
   if (p.logo_url) return <img className="plogo" src={p.logo_url} alt="" style={{ width: size, height: size }} />;
@@ -32,6 +34,9 @@ export default function ProviderModal({ p, onClose }: { p: Provider; onClose: ()
   const [reason, setReason] = useState('');
   const [err, setErr] = useState('');
   const [saved, setSaved] = useState(false);
+  const [ops, setOps] = useState<Ops>(() => opsFrom(p));
+  const [opsSaved, setOpsSaved] = useState(false);
+  const [opsErr, setOpsErr] = useState('');
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -50,6 +55,17 @@ export default function ProviderModal({ p, onClose }: { p: Provider; onClose: ()
     onError: (e) => setErr(friendlyError(e)),
   });
 
+  // حفظ "الموقع والتشغيل" لوحده (رسالة الخطأ تظهر جنب الزرار)
+  const opsM = useMutation({
+    mutationFn: (patch: Record<string, unknown>) => updateProvider(p.id, patch),
+    onSuccess: () => {
+      setOpsSaved(true);
+      setTimeout(() => setOpsSaved(false), 1500);
+      void qc.invalidateQueries({ queryKey: ['providers'] });
+    },
+    onError: (e) => setOpsErr(friendlyError(e)),
+  });
+
   const runStatus = (a: PAction) => {
     setErr('');
     if (a.needsReason) return setAsk(a);
@@ -63,6 +79,13 @@ export default function ProviderModal({ p, onClose }: { p: Provider; onClose: ()
       { business_name: name.trim(), description: desc.trim() || null, business_address: addr.trim() || null },
       { onSuccess: () => { setSaved(true); setTimeout(() => setSaved(false), 1500); } },
     );
+  };
+
+  const saveOps = () => {
+    setOpsErr('');
+    const r = opsPatch(ops);
+    if ('error' in r) return setOpsErr(r.error);
+    opsM.mutate(r.patch);
   };
 
   return (
@@ -88,8 +111,6 @@ export default function ProviderModal({ p, onClose }: { p: Provider; onClose: ()
               <b dir="ltr">{p.owner?.phone ? <a href={`tel:${p.owner.phone}`}>{p.owner.phone}</a> : '—'}</b>
               <span>الإيميل</span>
               <b dir="ltr">{p.owner?.email || '—'}</b>
-              <span>المناطق</span>
-              <b>{p.coverage.map((c) => c.area?.name_ar).filter(Boolean).join('، ') || '—'}</b>
             </div>
             {p.rejection_reason && p.status === 'rejected' ? <p className="note danger">سبب الرفض: {p.rejection_reason}</p> : null}
           </section>
@@ -127,6 +148,13 @@ export default function ProviderModal({ p, onClose }: { p: Provider; onClose: ()
               </div>
             )}
 
+            {awayActive(p) ? (
+              <div className="away-note">
+                <span><Ico e="⏳" /> مقفولة لحد <b>{fmtDate(p.away_until)}</b></span>
+                <button className="btn btn-neutral" disabled={m.isPending} onClick={() => { setErr(''); m.mutate({ away_until: null }); }}>افتح دلوقتي</button>
+              </div>
+            ) : null}
+
             <div className="flags">
               {FLAGS.map((f) => (
                 <label key={f.key} className="flag">
@@ -161,6 +189,13 @@ export default function ProviderModal({ p, onClose }: { p: Provider; onClose: ()
               <textarea className="inp" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} />
             </label>
             <button className="btn btn-neutral" disabled={m.isPending} onClick={saveInfo}>{saved ? 'اتحفظ ✓' : 'حفظ البيانات'}</button>
+          </section>
+
+          <section className="section full">
+            <h3>الموقع والتشغيل</h3>
+            <LaundryOps v={ops} onChange={(patch) => { setOpsErr(''); setOps((o) => ({ ...o, ...patch })); }} disabled={!canEdit} />
+            {opsErr ? <div className="alert">{opsErr}</div> : null}
+            <button className="btn btn-primary" disabled={opsM.isPending} onClick={saveOps}>{opsM.isPending ? 'جاري الحفظ…' : opsSaved ? 'اتحفظ ✓' : 'حفظ الموقع والتشغيل'}</button>
           </section>
 
           <section className="section full">

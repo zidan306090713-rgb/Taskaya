@@ -1,13 +1,14 @@
 import { useAuth as useAuthPw } from '../lib/auth';
 import { genPassword, setProviderPassword } from '../lib/newProvider';
 import { Ico } from './Ico';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { fmtDate, friendlyError, money, PRICING } from '../lib/bookings';
 import { awayActive, P_ACTIONS, P_STATUS, updateProvider, type PAction, type Provider } from '../lib/providers';
 import { opsFrom, opsPatch, type Ops } from '../lib/laundryOps';
 import LaundryOps from './LaundryOps';
+import { fetchProviderReviews, setReviewHidden } from '../lib/reviews';
 
 export function ProviderLogo({ p, size }: { p: Provider; size: number }) {
   if (p.logo_url) return <img className="plogo" src={p.logo_url} alt="" style={{ width: size, height: size }} />;
@@ -198,6 +199,8 @@ export default function ProviderModal({ p, onClose }: { p: Provider; onClose: ()
             <button className="btn btn-primary" disabled={opsM.isPending} onClick={saveOps}>{opsM.isPending ? 'جاري الحفظ…' : opsSaved ? 'اتحفظ ✓' : 'حفظ الموقع والتشغيل'}</button>
           </section>
 
+          <ReviewsSection id={p.id} />
+
           <section className="section full">
             <h3>الخدمات ({p.services.length})</h3>
             {p.services.length === 0 ? (
@@ -279,6 +282,55 @@ function PasswordSection({ id, phone }: { id: string; phone: string | null }) {
           <button type="button" className="btn btn-neutral" onClick={copy}>{copied ? 'اتنسخت ✓' : 'نسخ بيانات الدخول'}</button>
         </div>
       ) : null}
+    </section>
+  );
+}
+
+// التقييمات: آخر 20 (المخفية باهتة) + إخفاء/إظهار — المتوسط بيتحسب تاني على السيرفر
+function ReviewsSection({ id }: { id: string }) {
+  const qc = useQueryClient();
+  const { data, isLoading, error } = useQuery({ queryKey: ['provider-reviews', id], queryFn: () => fetchProviderReviews(id) });
+  const [err, setErr] = useState('');
+  const t = useMutation({
+    mutationFn: (v: { id: string; hidden: boolean }) => setReviewHidden(v.id, v.hidden),
+    onSuccess: () => {
+      setErr('');
+      void qc.invalidateQueries({ queryKey: ['provider-reviews', id] });
+      void qc.invalidateQueries({ queryKey: ['providers'] });
+    },
+    onError: (e) => setErr(friendlyError(e)),
+  });
+
+  return (
+    <section className="section full">
+      <h3>التقييمات {data ? `(${data.length})` : ''}</h3>
+      {isLoading ? <p className="muted">جاري التحميل…</p> : null}
+      {error ? <div className="alert">تعذّر تحميل التقييمات: {friendlyError(error)}</div> : null}
+      {err ? <div className="alert">{err}</div> : null}
+      {data && data.length === 0 ? <p className="muted">لسه مفيش تقييمات</p> : null}
+      <div className="rv-list">
+        {(data ?? []).map((r) => (
+          <div key={r.id} className={`rv${r.is_hidden ? ' hidden' : ''}`}>
+            <div className="rv-top">
+              <span className="rv-stars" aria-label={`${r.rating} من 5`}>
+                {[1, 2, 3, 4, 5].map((n) => <Ico key={n} e="★" className={n <= r.rating ? 'on' : ''} />)}
+              </span>
+              <b>{r.first_name || 'عميل'}</b>
+              <span className="muted small">{fmtDate(r.created_at)}</span>
+              {r.is_hidden ? <span className="badge t-gray"><Ico e="🙈" /> مخفي</span> : null}
+              <button
+                type="button"
+                className="mini rv-toggle"
+                disabled={t.isPending}
+                onClick={() => t.mutate({ id: r.id, hidden: !r.is_hidden })}
+              >
+                {r.is_hidden ? 'إظهار' : 'إخفاء'}
+              </button>
+            </div>
+            {r.comment ? <p className="rv-comment">{r.comment}</p> : null}
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

@@ -799,3 +799,11 @@ button.pt-row:hover { border-color: var(--accent-border); transform: translateY(
 .noloc-chip.on { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
 .pcard-ops { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-weight: 700; }
 .pcard-meta .badge .ico { vertical-align: -2px; }
+.rv-list { display: grid; gap: 8px; }
+.rv { padding: 10px 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--card-border); transition: opacity .15s; }
+.rv.hidden { opacity: .5; filter: grayscale(1); }
+.rv-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.rv-stars { display: inline-flex; gap: 1px; color: var(--line); }
+.rv-stars .ico.on { color: #F59E0B; fill: #F59E0B; }
+.rv-toggle { margin-inline-start: auto; }
+.rv-comment { margin: 6px 0 0; font-size: 14px; white-space: pre-wrap; }

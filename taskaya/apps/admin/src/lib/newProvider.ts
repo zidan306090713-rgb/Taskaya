@@ -1,7 +1,6 @@
 import { supabase } from './supabase';
 
 export type Pricing = 'fixed' | 'starting_from' | 'custom_quote';
-export type Area = { id: string; name_ar: string; city: { name_ar: string } | null };
 
 export type NewProviderBody = {
   full_name: string;
@@ -29,14 +28,22 @@ export function toE164(raw: string): string | null {
   return /^1[0125]\d{8}$/.test(n) ? `+20${n}` : null;
 }
 
-export async function fetchAreas(): Promise<Area[]> {
+// غسيل السجاد = الخدمة الوحيدة الشغالة (031_carpet_only)
+const CARPET_SUB = 'af41ca7f-3655-4890-8b01-7302e2079c86';
+
+// id خدمة غسيل السجاد (أول خدمة شغالة في قسم فرعي شغال — ويفضّل قسم السجاد)
+export async function fetchCarpetServiceId(): Promise<string> {
   const { data, error } = await supabase
-    .from('service_areas')
-    .select('id, name_ar, city:cities(name_ar)')
+    .from('services')
+    .select('id, subcategory_id, sub:service_subcategories!inner(is_active)')
     .eq('is_active', true)
+    .eq('sub.is_active', true)
     .order('name_ar');
   if (error) throw error;
-  return (data ?? []) as unknown as Area[];
+  const rows = (data ?? []) as { id: string; subcategory_id: string }[];
+  const hit = rows.find((r) => r.subcategory_id === CARPET_SUB) ?? rows[0];
+  if (!hit) throw new Error('مفيش خدمة غسيل سجاد شغالة في الكتالوج');
+  return hit.id;
 }
 
 export async function uploadImage(file: File, kind: 'logo' | 'cover'): Promise<string> {

@@ -16,7 +16,7 @@ import { ListSkeleton } from '@/components/ui/Skeleton';
 import { lang, t, tr } from '@/i18n';
 import { Category, getCategories, getCategoryPage, getLaundries, openFirst, peekLaundries, ProviderCard } from '@/lib/api';
 import { normalizeAr } from '@/lib/arabic';
-import { getMyCoords } from '@/lib/location';
+import { getMyCoords, locationState } from '@/lib/location';
 import { checkCatalog, useCatalogVersion, wireCatalogChecks } from '@/lib/catalogVersion';
 import { useMyProfile } from '@/lib/profile';
 import { usePushSetup } from '@/lib/push';
@@ -83,17 +83,32 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset cache when catalog/session changes
     setByCat({});
     let alive = true;
-    // 1) القايمة على طول (بإحداثيات عنوانك لو موجودة) 2) أول ما موقعك يوصل: نعيد الترتيب ونحسب المسافة منه
-    getLaundries()
-      .then((l) => {
+    const plain = () =>
+      getLaundries()
+        .then((l) => {
+          if (!alive) return;
+          setLaundries((cur) => (cur && cur.some((x) => x.distance_km != null) && !l.some((x) => x.distance_km != null) ? cur : l));
+          setLoadErr(false);
+        })
+        .catch(() => {
+          if (alive) setLoadErr(true);
+        });
+    // إذن الموقع متاخد: طلب واحد بالموقع (بدل طلبين). غير كده: القايمة على طول، وبعدها نجرّب الموقع
+    void locationState().then(async (st) => {
+      if (st === 'granted') {
+        // ماننتظرش الموقع أكتر من 2.5 ثانية — لو اتأخر نعرض القايمة الأول
+        const at = await Promise.race([getMyCoords(false), new Promise<null>((r) => setTimeout(() => r(null), 2500))]);
         if (!alive) return;
-        setLaundries((cur) => (cur && cur.some((x) => x.distance_km != null) && !l.some((x) => x.distance_km != null) ? cur : l));
-        setLoadErr(false);
-      })
-      .catch(() => {
-        if (alive) setLoadErr(true);
-      });
-    void loadWithLocation(false).then((ok) => alive && setNoLoc(!ok));
+        if (at) {
+          const ok = await loadWithLocation(false);
+          if (alive) setNoLoc(!ok);
+          return;
+        }
+      }
+      void plain();
+      const ok = await loadWithLocation(false);
+      if (alive) setNoLoc(!ok);
+    });
     return () => {
       alive = false;
     };
@@ -108,7 +123,13 @@ export default function Home() {
       setLaundries(l);
       setLoadErr(false);
     } catch {
-      /* نسيب القايمة اللي ظاهرة */
+      // نسيب القايمة اللي ظاهرة؛ ولو مفيش قايمة خالص نجرّب من غير موقع (بيرجع من الكاش لو موجود)
+      getLaundries()
+        .then((l) => {
+          setLaundries((cur) => cur ?? l);
+          setLoadErr(false);
+        })
+        .catch(() => setLoadErr(true));
     }
     return true;
   }

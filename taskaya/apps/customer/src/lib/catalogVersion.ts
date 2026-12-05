@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { clearCatalogCaches } from '@/lib/api';
+import { bootstrap } from '@/lib/bootstrap';
 import { loadDirectory } from '@/lib/directory';
 import { supabase } from '@/lib/supabase';
 
@@ -31,7 +32,9 @@ export function checkCatalog(): Promise<void> {
 
   checking = (async () => {
     try {
-      const v = await readVersion();
+      // أول مرة: الرقم جاي مع app_home (046) — من غير طلب زيادة
+      const boot = known === null ? await bootstrap() : null;
+      const v = boot?.catalog_version != null ? Number(boot.catalog_version) : await readVersion();
       if (v == null) return;
       if (known === null) {
         known = v; // أول مرة: البيانات لسه متحملة حالًا

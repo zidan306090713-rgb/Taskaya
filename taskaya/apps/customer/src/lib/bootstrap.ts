@@ -8,7 +8,8 @@ import { supabase } from '@/lib/supabase';
 export type HomeData = {
   profile: { id: string; full_name: string | null; first_name: string | null; phone: string | null; avatar_url: string | null } | null;
   categories: unknown[];
-  directory: unknown[];
+  directory?: unknown[]; // اتشال من السيرفر في 046 (الجزء 4)
+  catalog_version?: number | string | null; // 046: بدل طلب app_meta أول مرة
 };
 
 const TTL = 6 * 60 * 60_000;

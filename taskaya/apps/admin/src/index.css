@@ -840,3 +840,12 @@ button.pt-row:hover { border-color: var(--accent-border); transform: translateY(
   .dash-grid > .panel, .dash-grid-b > .panel { height: auto; max-height: 520px; }
   .dash-grid-b > .panel > .chart { height: 240px; flex: none; }
 }
+
+/* ===== الطلبات: فلاتر + نقط المراحل ===== */
+.bk-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.bk-tools .search { flex: 1 1 260px; }
+.bk-sel { width: auto; min-width: 150px; cursor: pointer; }
+.bk-dots { display: flex; gap: 4px; margin-top: 6px; }
+.bk-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--chip-border); }
+.bk-dots i.on { background: var(--accent); }
+.tbl td .badge + .badge { margin-inline-start: 4px; }

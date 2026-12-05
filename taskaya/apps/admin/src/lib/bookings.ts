@@ -22,6 +22,9 @@ export type Booking = {
   details: string | null;
   scheduled_at: string | null;
   created_at: string;
+  updated_at: string | null;
+  provider_id: string | null;
+  discount_amount: number | null;
   pricing_model: 'fixed' | 'starting_from' | 'custom_quote' | null;
   quoted_price: number | null;
   final_price: number | null;
@@ -83,6 +86,61 @@ export const STATUS_ORDER: Status[] = [
   'quotation_submitted',
 ];
 
+// مراحل المغسلة: كل تاب = كذا حالة
+export type StageKey = 'all' | 'quote' | 'customer' | 'confirmed' | 'laundry' | 'way' | 'done' | 'closed';
+export const STAGES: { key: StageKey; label: string; statuses: Status[] }[] = [
+  { key: 'all', label: 'الكل', statuses: [] },
+  { key: 'quote', label: 'بانتظار عرض السعر', statuses: ['pending', 'accepted', 'quotation_submitted'] },
+  { key: 'customer', label: 'عرض السعر عند العميل', statuses: ['awaiting_customer_approval'] },
+  { key: 'confirmed', label: 'مؤكد (لسه ما اتستلمش)', statuses: ['confirmed'] },
+  { key: 'laundry', label: 'عند المغسلة', statuses: ['picked_up', 'in_progress', 'ready'] },
+  { key: 'way', label: 'في الطريق', statuses: ['out_for_delivery'] },
+  { key: 'done', label: 'اتسلّم', statuses: ['completed'] },
+  { key: 'closed', label: 'ملغي ومرفوض', statuses: ['cancelled', 'rejected'] },
+];
+
+export function stageOf(s: Status): StageKey {
+  return STAGES.find((g) => g.statuses.includes(s))?.key ?? 'all';
+}
+
+// ?tab= يقبل اسم مرحلة أو حالة قديمة (لينكات الرئيسية)
+export function stageFromParam(p: string | null): StageKey {
+  if (!p) return 'quote';
+  const st = STAGES.find((g) => g.key === p);
+  if (st) return st.key;
+  return p in STATUS ? stageOf(p as Status) : 'quote';
+}
+
+// 6 نقط: مؤكد ← اتستلم ← بيتنضف ← جاهز ← في الطريق ← اتسلّم
+export const FLOW: Status[] = ['confirmed', 'picked_up', 'in_progress', 'ready', 'out_for_delivery', 'completed'];
+export function flowStep(s: Status): number | null {
+  if (s === 'cancelled' || s === 'rejected') return null;
+  return FLOW.indexOf(s) + 1; // 0 = لسه قبل التأكيد
+}
+
+// متأخر: نفس حدود admin_home (049)
+export function isLate(b: Pick<Booking, 'status' | 'updated_at' | 'created_at'>, now = Date.now()) {
+  const since = new Date(b.updated_at ?? b.created_at).getTime();
+  const h = (now - since) / 3600000;
+  const st = stageOf(b.status);
+  return (st === 'quote' && h > 3) || (st === 'laundry' && h > 48);
+}
+
+export function sinceText(iso: string, now = Date.now()) {
+  const m = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60000));
+  if (m < 60) return `من ${m} د`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `من ${h} س`;
+  return `من ${Math.floor(h / 24)} يوم`;
+}
+
+export const PERIODS: { days: number; label: string }[] = [
+  { days: 1, label: 'النهارده' },
+  { days: 7, label: 'آخر 7 أيام' },
+  { days: 30, label: 'آخر 30 يوم' },
+  { days: 0, label: 'الكل' },
+];
+
 // to = تغيير حالة عادي ، special = عرض سعر / رد على عرض
 export type Action = {
   to?: Status;
@@ -134,16 +192,24 @@ export const PRICING: Record<string, string> = {
   custom_quote: 'بعرض سعر',
 };
 
-const SELECT = `id, booking_number, status, method, details, scheduled_at, created_at, pricing_model,
-  quoted_price, final_price, commission_amount, provider_earning, cancel_reason,
+const SELECT = `id, booking_number, status, method, details, scheduled_at, created_at, updated_at, provider_id, pricing_model,
+  quoted_price, discount_amount, final_price, commission_amount, provider_earning, cancel_reason,
   quote_prev_status, quote_prev_price, quote_note,
   customer:profiles!bookings_customer_id_fkey(full_name, phone),
   provider:provider_profiles(business_name),
   service:services(name_ar),
   address:addresses(label, street, building, floor, apartment, notes, area:service_areas(name_ar))`;
 
-export async function fetchBookings(): Promise<Booking[]> {
-  const { data, error } = await supabase.from('bookings').select(SELECT).order('created_at', { ascending: false }).limit(500);
+// days = 0 → الكل ، 1 → من أول النهارده
+export async function fetchBookings(days = 0): Promise<Booking[]> {
+  let q = supabase.from('bookings').select(SELECT);
+  if (days > 0) {
+    const from = new Date();
+    from.setHours(0, 0, 0, 0);
+    from.setDate(from.getDate() - (days - 1));
+    q = q.gte('created_at', from.toISOString());
+  }
+  const { data, error } = await q.order('created_at', { ascending: false }).limit(500);
   if (error) throw error;
   return (data ?? []) as unknown as Booking[];
 }

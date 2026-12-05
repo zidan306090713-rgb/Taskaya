@@ -12,6 +12,7 @@ import { ListSkeleton } from '@/components/ui/Skeleton';
 import { isRTL, lang, tr } from '@/i18n';
 import { answerQuote, Booking, getMyBookings, myReviewOf } from '@/lib/api';
 import { RateBox } from '@/components/orders/RateBox';
+import { takeRateNudge } from '@/lib/rateNudge';
 import { useOnPush } from '@/lib/push';
 import { useAuth } from '@/providers/AuthProvider';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -456,6 +457,20 @@ export default function Orders() {
     }
     router.setParams({ open: undefined });
   }, [openParam, list, load]);
+
+  // طلب اتسلّم قريب ولسه ماتقيّمش: نفتحه لوحده مرة واحدة (بيتسجل على الجهاز)
+  const nudged = useRef(false);
+  useEffect(() => {
+    if (!list || openId || openParam || nudged.current) return;
+    nudged.current = true; // مرة واحدة بس في كل فتحة للشاشة
+    let alive = true;
+    void takeRateNudge(list).then((id) => {
+      if (alive && id) setOpenId(id);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [list, openId, openParam]);
 
   const all = list ?? [];
   const current = all.filter((b) => CURRENT.includes(b.status));

@@ -8,6 +8,7 @@ import { Animated, Linking, Platform, Pressable, ScrollView, StyleProp, StyleShe
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ListSkeleton, PageSkeleton } from '@/components/ui/Skeleton';
 import { StickyBar } from '@/components/ui/StickyBar';
+import { Stars } from '@/components/orders/RateBox';
 import { useEntrance, useFocusHide } from '@/hooks/use-screen-entrance';
 import { isRTL, lang, tr } from '@/i18n';
 import { getProvider, isOpen, peekProvider, ProviderSvc, seedProviderService, unitText } from '@/lib/api';
@@ -33,6 +34,12 @@ const WEB_GLASS =
     : null;
 const WEB_BTN = Platform.OS === 'web' ? ({ backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' } as any) : null;
 const NO_OUTLINE = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null;
+
+// تاريخ قصير للتقييمات: 12/6 (أرقام لاتيني)
+const shortDate = (iso: string) => {
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? '' : `${d.getDate()}/${d.getMonth() + 1}`;
+};
 
 // "بكرة" / "يوم الخميس 12/6" — أرقام لاتيني زي باقي التطبيق
 function backText(d: Date): string {
@@ -158,6 +165,7 @@ export default function ProviderScreen() {
   }
 
   const services = data?.services ?? null;
+  const reviews = data?.reviews ?? [];
   const coverUri = p.cover_url ?? null;
   const logoUri = p.logo_url ?? null;
   const svcName = (s: ProviderSvc) => (lang === 'ar' ? s.services.name_ar : s.services.name_en);
@@ -270,6 +278,29 @@ export default function ProviderScreen() {
             ) : null}
           </Glass>
 
+          {/* ===== التقييمات: الملخص + آخر 5 (بتستخبى لو مفيش) ===== */}
+          {reviews.length > 0 ? (
+            <Glass radius={24} style={styles.reviews}>
+              <View style={styles.revHead}>
+                <Text style={styles.revAvg}>{Number(p.rating_avg).toFixed(1)}</Text>
+                <View style={{ gap: 3 }}>
+                  <Stars value={Math.round(Number(p.rating_avg))} size={16} />
+                  <Text style={styles.revCount}>{tr(`${p.rating_count} تقييم`, `${p.rating_count} reviews`)}</Text>
+                </View>
+              </View>
+              {reviews.map((r, i) => (
+                <View key={`${r.created_at}-${i}`} style={[styles.rev, i > 0 && styles.revSep]}>
+                  <View style={styles.revTop}>
+                    <Stars value={r.rating} size={13} />
+                    <Text style={styles.revWho} numberOfLines={1}>{r.first_name || tr('عميل', 'Customer')}</Text>
+                    <Text style={styles.revDate}>{shortDate(r.created_at)}</Text>
+                  </View>
+                  {r.comment ? <Text style={styles.revText}>{r.comment}</Text> : null}
+                </View>
+              ))}
+            </Glass>
+          ) : null}
+
           {/* ===== بيانات المغسلة: المكان + المواعيد + السعر + إزاي بنشتغل ===== */}
           {hasInfo ? (
             <Glass radius={24} style={styles.info}>
@@ -363,6 +394,16 @@ export default function ProviderScreen() {
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     muted: { fontFamily: fonts.regular, color: c.textSecondary, textAlign: 'center' },
+    reviews: { marginTop: 16, paddingHorizontal: 16, paddingVertical: 6 },
+    revHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+    revAvg: { fontFamily: fonts.bold, fontSize: 34, color: c.text },
+    revCount: { fontFamily: fonts.regular, fontSize: 12.5, color: c.textSecondary },
+    rev: { paddingVertical: 10, gap: 4 },
+    revSep: { borderTopWidth: 1, borderTopColor: c.isDark ? 'rgba(255,255,255,0.08)' : c.accentBorder },
+    revTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    revWho: { flex: 1, fontFamily: fonts.semibold, fontSize: 13, color: c.text },
+    revDate: { fontFamily: fonts.regular, fontSize: 12, color: c.textSecondary },
+    revText: { fontFamily: fonts.regular, fontSize: 13.5, lineHeight: 21, color: c.textSecondary },
     goneWrap: { alignItems: 'center', gap: 12, marginTop: 40 },
     goneTitle: { fontFamily: fonts.bold, fontSize: 17, color: c.text, textAlign: 'center' },
     goneBtn: { paddingHorizontal: 22, paddingVertical: 10, borderRadius: 999, backgroundColor: c.accent },

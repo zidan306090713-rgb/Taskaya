@@ -210,7 +210,8 @@ export type ProviderSvc = {
   estimated_duration_minutes: number | null;
   services: { name_ar: string; name_en: string };
 };
-export type ProviderData = { profile: ProviderProfile | null; services: ProviderSvc[] };
+export type ProviderReview = { rating: number; comment: string | null; created_at: string; first_name: string | null };
+export type ProviderData = { profile: ProviderProfile | null; services: ProviderSvc[]; reviews?: ProviderReview[] };
 
 const PROVIDER_TTL = 2 * 60_000;
 const providerStore = new Map<string, Entry<ProviderData>>();
@@ -218,23 +219,26 @@ const providerSeed = new Map<string, ProviderProfile>();
 
 export function getProvider(id: string): Promise<ProviderData> {
   return cached(providerStore, id, PROVIDER_TTL, async () => {
-    // طلب واحد: بيانات مقدم الخدمة + خدماته + (تجهيز الحجز) المناطق وعناويني
-    // app_provider مابيرجعش بيانات المغسلة الجديدة، فبنجيبها في نفس الوقت من provider_profiles
-    const [{ data, error }, { data: extra }] = await Promise.all([
-      supabase.rpc('app_provider', { p_id: id }),
-      supabase.from('provider_profiles').select(LAUNDRY_COLS).eq('id', id).maybeSingle(),
-    ]);
+    // طلب واحد: بيانات المغسلة كلها + خدماتها + آخر 5 تقييمات + (تجهيز الحجز) المناطق وعناويني (045)
+    const { data, error } = await supabase.rpc('app_provider', { p_id: id });
     if (!error && data) {
       const d = data as {
         me: string | null;
         profile: ProviderProfile | null;
         services: ProviderSvc[];
+        reviews?: ProviderReview[];
         areas: Area[];
         addresses: Address[];
       };
       areasStore.set('all', { at: Date.now(), data: d.areas ?? [] });
       if (d.me) addrStore.set(d.me, { at: Date.now(), data: d.addresses ?? [] });
-      return { profile: d.profile ? { ...d.profile, ...(extra ?? {}) } : null, services: d.services ?? [] };
+      let profile = d.profile;
+      // السيرفر لسه على نسخة قبل 045 (مفيش hours في الرد): نجيب بيانات المغسلة بطلب زيادة لحد ما تتطبق
+      if (profile && !('hours' in profile)) {
+        const { data: extra } = await supabase.from('provider_profiles').select(LAUNDRY_COLS).eq('id', id).maybeSingle();
+        profile = { ...profile, ...(extra ?? {}) };
+      }
+      return { profile, services: d.services ?? [], reviews: d.reviews ?? [] };
     }
     // احتياطي: الطريقة القديمة
     const [{ data: profile }, { data: services }] = await Promise.all([
@@ -269,7 +273,7 @@ export function prefetchProvider(card: ProviderCard) {
 }
 
 // اللي موجود عندنا دلوقتي فورًا (كامل، أو بيانات الكارت بس من غير الخدمات)
-export function peekProvider(id: string): { profile: ProviderProfile | null; services: ProviderSvc[] | null } | null {
+export function peekProvider(id: string): { profile: ProviderProfile | null; services: ProviderSvc[] | null; reviews?: ProviderReview[] } | null {
   const full = providerStore.get(id)?.data;
   if (full) return full;
   const seed = providerSeed.get(id);
@@ -379,6 +383,7 @@ export type Booking = {
   quote_note: string | null;
   cancel_reason: string | null;
   quote_reject_reason?: string | null;
+  updated_at?: string | null;
   coupon_id?: string | null;
   discount_amount?: number | null;
   provider_profiles: { business_name: string; logo_url?: string | null; cover_url?: string | null } | null;
@@ -401,7 +406,7 @@ export async function getMyBookings(uid: string, force = false): Promise<Booking
   if (!force && hit && Date.now() - hit.at < 30_000) return hit.data;
   const { data } = await supabase
     .from('bookings')
-    .select('id, booking_number, status, scheduled_at, quoted_price, final_price, pricing_model, quote_prev_status, quote_prev_price, quote_note, cancel_reason, quote_reject_reason, coupon_id, discount_amount, provider_profiles(business_name, logo_url, cover_url), services(name_ar, name_en), reviews(rating, comment)')
+    .select('id, booking_number, status, scheduled_at, quoted_price, final_price, pricing_model, quote_prev_status, quote_prev_price, quote_note, cancel_reason, quote_reject_reason, updated_at, coupon_id, discount_amount, provider_profiles(business_name, logo_url, cover_url), services(name_ar, name_en), reviews(rating, comment)')
     .eq('customer_id', uid)
     .order('created_at', { ascending: false });
   const list = (data ?? []) as unknown as Booking[];

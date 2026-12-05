@@ -430,11 +430,14 @@ export async function updateLaundry(uid: string, e: LaundryEdit): Promise<string
 // بيرجّع { url } أو { error } بالعربي
 export async function uploadLaundryImage(uid: string, file: File, kind: 'logo' | 'cover'): Promise<{ url?: string; error?: string }> {
   if (!file.type.startsWith('image/')) return { error: 'اختار صورة' };
-  if (file.size > 5 * 1024 * 1024) return { error: 'الصورة أكبر من ٥ ميجا' };
-  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+  if (file.size > 15 * 1024 * 1024) return { error: 'الصورة أكبر من ١٥ ميجا' };
+  // بنصغّرها قبل الرفع: اللوجو 512px PNG (بيحافظ على الخلفية الشفافة)، الغلاف 1600px JPEG
+  const img = kind === 'logo' ? await shrinkImage(file, 512, 'image/png') : await shrinkImage(file, 1600, 'image/jpeg', 0.82);
+  if (img.size > 5 * 1024 * 1024) return { error: 'الصورة أكبر من ٥ ميجا' };
+  const ext = EXT[img.type] ?? ((file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg');
   const path = `${uid}/${kind}-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
   const bucket = supabase.storage.from('providers');
-  const { error } = await bucket.upload(path, file, { contentType: file.type, upsert: false });
+  const { error } = await bucket.upload(path, img, { contentType: img.type || file.type, upsert: false });
   if (error) {
     if (/row-level|policy|unauthorized|403/i.test(error.message)) return { error: 'رفع الصور لسه مش متاح — حط رابط الصورة لحد ما يتفتح' };
     return { error: 'الصورة ماترفعتش، حاول تاني' };
@@ -482,16 +485,19 @@ export async function getMyPayments(uid: string): Promise<PaySubmission[]> {
   }));
 }
 
-// تصغير صورة التحويل قبل الرفع (أقصى ضلع 1600px، JPEG) — أسرع وأخف على التخزين
-async function shrinkImage(file: File): Promise<Blob> {
+const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/png': 'png' };
+
+// تصغير صورة قبل الرفع (أقصى ضلع max، JPEG افتراضيًا) — أسرع وأخف على التخزين.
+// لو النتيجة مش أصغر من الأصل (أو المتصفح مابيدعمش)، بنرفع الأصل زي ما هو
+async function shrinkImage(file: File, max = 1600, type = 'image/jpeg', quality = 0.82): Promise<Blob> {
   try {
     const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
     const c = document.createElement('canvas');
     c.width = Math.round(bmp.width * scale);
     c.height = Math.round(bmp.height * scale);
     c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
-    const out = await new Promise<Blob | null>((res) => c.toBlob(res, 'image/jpeg', 0.82));
+    const out = await new Promise<Blob | null>((res) => c.toBlob(res, type, quality));
     return out && out.size < file.size ? out : file;
   } catch {
     return file;

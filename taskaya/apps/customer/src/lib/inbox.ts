@@ -127,21 +127,25 @@ export function textOf(i: InboxItem): { title: string; body: string } {
 function proTextOf(i: InboxItem): { title: string; body: string } {
   const svc = (lang === 'ar' ? i.svc_ar : i.svc_en) ?? '';
   const dot = (...p: (string | null | false)[]) => p.filter(Boolean).join(' · ');
-  if (i.status === 'pending') return { title: tr('طلب جديد', 'New request'), body: dot(svc, tr('اضغط للرد', 'Tap to respond')) };
-  if (i.status === 'cancelled') return { title: tr('تم إلغاء الطلب', 'Request cancelled'), body: svc };
+  if (i.status === 'pending' && !i.quote) return { title: tr('طلب جديد', 'New order'), body: dot(svc, tr('ابعت عرض السعر', 'Send your quote')) };
+  if (i.status === 'cancelled') return { title: tr('تم إلغاء الطلب', 'Order cancelled'), body: svc };
   if (i.quote === 'accepted') {
     const p = i.price != null ? i.price.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US') : null;
     return { title: tr('العميل وافق على السعر', 'Customer accepted your price'), body: dot(svc, p && tr(`${p} ج.م`, `${p} EGP`)) };
   }
   if (i.quote === 'rejected')
-    return { title: tr('العميل رفض السعر الجديد', 'Customer declined the new price'), body: dot(svc, tr('السعر القديم مستمر', 'The previous price stays')) };
+    return { title: tr('العميل رفض عرض السعر', 'Customer declined your quote'), body: dot(svc, tr('تقدر تبعت عرض جديد', 'You can send a new quote')) };
   const l = PRO_STATUS[i.status ?? ''];
-  return { title: tr('تحديث على الطلب', 'Request update'), body: dot(svc, l ? tr(...l) : null) };
+  return { title: tr('تحديث على الطلب', 'Order update'), body: dot(svc, l ? tr(...l) : null) };
 }
 const PRO_STATUS: Record<string, [string, string]> = {
-  confirmed: ['الطلب مؤكد', 'Request confirmed'],
-  in_progress: ['الشغل شغال', 'Work in progress'],
-  completed: ['الطلب اتنفذ', 'Request completed'],
+  confirmed: ['الطلب مؤكد', 'Order confirmed'],
+  picked_up: ['تم الاستلام', 'Picked up'],
+  in_progress: ['جاري التنظيف', 'Cleaning'],
+  ready: ['جاهز للتسليم', 'Ready for delivery'],
+  out_for_delivery: ['في الطريق للعميل', 'Out for delivery'],
+  completed: ['تم التسليم', 'Delivered'],
+  rejected: ['مرفوض', 'Rejected'],
 };
 
 // "ملاحظة" للتنقّل: صفحة الإشعارات بتسيبها وترجع (back)، والتابات الموجودة تنفّذها أول ما تظهر

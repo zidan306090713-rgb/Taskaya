@@ -70,7 +70,7 @@ function when(lang: Lang, iso: string | null): string | null {
   return `${day}${ar ? '، ' : ', '}${time}`;
 }
 
-type Ctx = { svc: string; when: string | null; who: string | null; price: string | null; reason: string | null };
+type Ctx = { svc: string; when: string | null; who: string | null; price: string | null; reason: string | null; rejectWhy?: string | null };
 const join = (...parts: Array<string | null | undefined | false>) => parts.filter(Boolean).join(SEP);
 
 // Fixed cancel reasons written by the DB in Arabic -> English. Free-text reasons stay as typed.
@@ -85,28 +85,32 @@ function reasonText(lang: Lang, raw: string | null | undefined): string | null {
 
 function text(lang: Lang, status: string, c: Ctx): [string, string] | null {
   const ar = lang === 'ar';
-  const withWho = c.who ? (ar ? `مع ${c.who}` : `with ${c.who}`) : null;
+  const t = (a: string, e: string) => (ar ? a : e);
+  // نفس عناوين صفحة الإشعارات في التطبيق (lib/inbox.ts → BOOKING)
   switch (status) {
     case 'accepted':
-      return [ar ? 'تم قبول طلبك 👍' : 'Request accepted 👍', join(c.svc, c.when, withWho)];
+      return [t('تم قبول طلبك 👍', 'Request accepted 👍'), join(c.svc, c.who)];
     case 'confirmed':
-      return [ar ? 'حجزك مؤكد ✅' : 'Booking confirmed ✅', join(c.svc, c.when, withWho)];
+      return [t('طلبك مؤكد ✅', 'Order confirmed ✅'), join(c.svc, c.who, t('المغسلة هتتواصل معاك للاستلام', 'The laundry will contact you for pickup'))];
     case 'awaiting_customer_approval':
       return [
-        ar ? 'عرض سعر جديد 💬' : 'New price quote 💬',
+        t('عرض سعر وصلك 💬', 'Price quote received 💬'),
         ar ? join(`${c.price} ج.م لخدمة ${c.svc}`, 'اضغط للرد') : join(`${c.price} EGP for ${c.svc}`, 'Tap to reply'),
       ];
+    case 'picked_up':
+      return [t('المغسلة استلمت السجاد 🧺', 'Carpets picked up 🧺'), join(c.svc, c.who)];
     case 'in_progress':
-      return [ar ? 'بدأ العمل على طلبك 🛠️' : 'Work has started 🛠️', join(c.svc, withWho)];
+      return [t('جاري تنظيف السجاد 🫧', 'Cleaning in progress 🫧'), join(c.svc, c.who)];
+    case 'ready':
+      return [t('السجاد جاهز للتسليم ✨', 'Carpets are ready ✨'), join(c.svc, t('هنبلغك أول ما يخرج للتوصيل', "We'll tell you when it's on the way"))];
+    case 'out_for_delivery':
+      return [t('السجاد في الطريق إليك 🚚', 'On the way to you 🚚'), join(c.svc, t('خليك قريب من الموبايل', 'Keep your phone nearby'))];
     case 'completed':
-      return [ar ? 'تم تنفيذ خدمتك 🎉' : 'Service completed 🎉', join(c.svc, ar ? 'شكرًا لاختيارك TASKAYA' : 'Thanks for choosing TASKAYA', ar ? 'قيّم المغسلة ⭐' : 'Rate the laundry ⭐')];
+      return [t('تم تسليم السجاد 🎉', 'Carpets delivered 🎉'), join(c.svc, t('شكرًا لاختيارك TASKAYA', 'Thanks for choosing TASKAYA'), t('قيّم المغسلة ⭐', 'Rate the laundry ⭐'))];
     case 'cancelled':
-      return [ar ? 'تم إلغاء الحجز' : 'Booking cancelled', join(c.svc, c.reason ?? c.when)];
+      return [t('تم إلغاء الطلب', 'Order cancelled'), join(c.svc, c.reason)];
     case 'rejected':
-      return [
-        ar ? 'اعتذر مقدم الخدمة عن طلبك' : 'Provider declined your request',
-        join(c.svc, ar ? 'يمكنك اختيار مقدم خدمة آخر' : 'You can choose another provider'),
-      ];
+      return [t('المغسلة اعتذرت عن طلبك', 'The laundry declined your order'), join(c.svc, t('تقدر تختار مغسلة تانية', 'You can choose another laundry'))];
     default:
       return null;
   }
@@ -115,19 +119,23 @@ function text(lang: Lang, status: string, c: Ctx): [string, string] | null {
 // نصوص مقدم الخدمة (بيوصله: طلب جديد، رد العميل على عرض السعر، إلغاء)
 function proText(lang: Lang, status: string, quote: string | null, c: Ctx): [string, string] {
   const ar = lang === 'ar';
-  if (status === 'pending') return [ar ? 'طلب جديد 🔔' : 'New request 🔔', join(c.svc, c.when, ar ? 'اضغط للرد' : 'Tap to respond')];
-  if (status === 'cancelled') return [ar ? 'تم إلغاء الطلب ❌' : 'Request cancelled ❌', join(c.svc, c.reason ?? c.when)];
+  if (status === 'pending' && !quote) return [ar ? 'طلب جديد 🔔' : 'New order 🔔', join(c.svc, ar ? 'ابعت عرض السعر' : 'Send your quote')];
+  if (status === 'cancelled') return [ar ? 'تم إلغاء الطلب ❌' : 'Order cancelled ❌', join(c.svc, c.reason)];
   if (quote === 'accepted')
     return [ar ? 'العميل وافق على السعر ✅' : 'Customer accepted your price ✅', join(c.svc, c.price && (ar ? `${c.price} ج.م` : `${c.price} EGP`))];
   if (quote === 'rejected')
-    return [ar ? 'العميل رفض السعر الجديد' : 'Customer declined the new price', join(c.svc, ar ? 'السعر القديم مستمر' : 'The previous price stays')];
+    return [ar ? 'العميل رفض عرض السعر' : 'Customer declined your quote', join(c.svc, c.rejectWhy, ar ? 'تقدر تبعت عرض جديد' : 'You can send a new quote')];
   const label: Record<string, [string, string]> = {
-    confirmed: ['الطلب مؤكد', 'Request confirmed'],
-    in_progress: ['الشغل شغال', 'Work in progress'],
-    completed: ['الطلب اتنفذ', 'Request completed'],
+    confirmed: ['الطلب مؤكد', 'Order confirmed'],
+    picked_up: ['تم الاستلام', 'Picked up'],
+    in_progress: ['جاري التنظيف', 'Cleaning'],
+    ready: ['جاهز للتسليم', 'Ready for delivery'],
+    out_for_delivery: ['في الطريق للعميل', 'Out for delivery'],
+    completed: ['تم التسليم', 'Delivered'],
+    rejected: ['مرفوض', 'Rejected'],
   };
   const l = label[status];
-  return [ar ? 'تحديث على الطلب' : 'Request update', join(c.svc, l ? l[ar ? 0 : 1] : null)];
+  return [ar ? 'تحديث على الطلب' : 'Order update', join(c.svc, l ? l[ar ? 0 : 1] : null)];
 }
 
 // بيبعت على دفعات (Expo بيقبل 100 في الطلب) وبيشيل الموبايلات اللي التطبيق اتمسح منها
@@ -193,7 +201,7 @@ async function pushNotification(id: string) {
     bookingId
       ? db
           .from('bookings')
-          .select('status, quoted_price, customer_id, provider_id, scheduled_at, cancel_reason, services(name_ar, name_en), provider_profiles(business_name)')
+          .select('status, quoted_price, customer_id, provider_id, scheduled_at, cancel_reason, quote_reject_reason, services(name_ar, name_en), provider_profiles(business_name)')
           .eq('id', bookingId)
           .maybeSingle()
       : Promise.resolve({ data: null }),
@@ -219,6 +227,7 @@ async function pushNotification(id: string) {
         who,
         price: booking.quoted_price != null ? new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-US').format(Number(booking.quoted_price)) : null,
         reason: reasonText(lang, booking.cancel_reason),
+        rejectWhy: booking.quote_reject_reason?.trim() || null,
       };
       pair = forCustomer ? text(lang, status, ctx) : proText(lang, status, n.data?.quote ?? null, ctx);
     }

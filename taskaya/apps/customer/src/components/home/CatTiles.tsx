@@ -92,6 +92,8 @@ export function CatTiles<T extends { id: string }>({ cats, catId, onPick, icon, 
       jump = Math.max(-n, Math.min(n, jump));
       springTo(Math.round(cur + jump));
     };
+    // الدوال دي بتشتغل وقت السحب بس، مش وقت الرسم
+    // eslint-disable-next-line react-hooks/refs
     return PanResponder.create({
       onMoveShouldSetPanResponder: want,
       onMoveShouldSetPanResponderCapture: want,
@@ -154,6 +156,7 @@ export function CatTiles<T extends { id: string }>({ cats, catId, onPick, icon, 
                   onPress={() => {
                     if (dragged.current) return;
                     onPick(id);
+                    // eslint-disable-next-line react-hooks/refs -- بيشتغل وقت الضغط بس
                     goTo(i);
                   }}
                   onHoverIn={() => setHover(k)}

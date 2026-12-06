@@ -104,7 +104,7 @@ export default function CoinsScreen() {
       };
       // تمن اللفّة يتخصم قدامه على طول، والجايزة تظهر لما العجلة تقف
       setS({ ...s, points: s.points - s.spin_cost });
-      setTarget({ index: idx, key: Date.now() });
+      setTarget((t) => ({ index: idx, key: (t?.key ?? 0) + 1 }));
     } catch (e) {
       flash(coinsError(e));
       setBusy(null);

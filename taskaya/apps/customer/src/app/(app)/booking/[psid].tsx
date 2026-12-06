@@ -139,8 +139,9 @@ export default function Booking() {
       .catch(() => setSvcFailed(true));
   };
   useEffect(() => {
-    loadSvc();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    getProviderService(psid)
+      .then(setSvc)
+      .catch(() => setSvcFailed(true));
   }, [psid]);
   useEffect(() => {
     getAreas().then(setAreas);

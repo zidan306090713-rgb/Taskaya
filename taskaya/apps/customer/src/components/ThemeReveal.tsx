@@ -20,7 +20,7 @@ const shotOpts = (w: number, h: number) =>
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-type Snap = { old: string; fresh?: string; x: number; y: number; r: number };
+type Snap = { old: string; fresh?: string; x: number; y: number; r: number; w: number; h: number };
 
 // ===================== الويب: View Transitions (المتصفح بيعمل الدايرة بنفسه) =====================
 let webStyleAdded = false;
@@ -114,7 +114,7 @@ export function ThemeRevealProvider({ children }: { children: ReactNode }) {
         const old = early ? await early : await captureRef(rootRef, shotOpts(size.current.w, size.current.h));
 
         const oldReady = imageLoaded();
-        setSnap({ old, x, y, r });
+        setSnap({ old, x, y, r, w, h });
         await oldReady;
 
         apply();
@@ -126,7 +126,7 @@ export function ThemeRevealProvider({ children }: { children: ReactNode }) {
         const fresh = await captureRef(rootRef, shotOpts(size.current.w, size.current.h));
         scale.setValue(MIN_SCALE);
         const freshReady = imageLoaded();
-        setSnap({ old, fresh, x, y, r });
+        setSnap({ old, fresh, x, y, r, w, h });
         await freshReady;
 
         Animated.timing(scale, {
@@ -150,8 +150,6 @@ export function ThemeRevealProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({ reveal, prepare }), [reveal, prepare]);
   const loaded = () => onImage.current?.();
-  const { w, h } = size.current;
-
   return (
     <RevealCtx.Provider value={value}>
       <View style={styles.flex}>
@@ -161,7 +159,7 @@ export function ThemeRevealProvider({ children }: { children: ReactNode }) {
 
         {snap ? (
           <View style={[StyleSheet.absoluteFill, { direction: 'ltr' }]}>
-            <Image source={{ uri: snap.old }} style={{ width: w, height: h }} fadeDuration={0} onLoad={snap.fresh ? undefined : loaded} />
+            <Image source={{ uri: snap.old }} style={{ width: snap.w, height: snap.h }} fadeDuration={0} onLoad={snap.fresh ? undefined : loaded} />
             {snap.fresh ? (
               <Animated.View
                 style={{
@@ -180,7 +178,7 @@ export function ThemeRevealProvider({ children }: { children: ReactNode }) {
                     source={{ uri: snap.fresh }}
                     fadeDuration={0}
                     onLoad={loaded}
-                    style={{ position: 'absolute', left: snap.r - snap.x, top: snap.r - snap.y, width: w, height: h }}
+                    style={{ position: 'absolute', left: snap.r - snap.x, top: snap.r - snap.y, width: snap.w, height: snap.h }}
                   />
                 </Animated.View>
               </Animated.View>

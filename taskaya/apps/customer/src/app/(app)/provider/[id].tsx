@@ -108,6 +108,7 @@ export default function ProviderScreen() {
   const [data, setData] = useState(() => peekProvider(id));
   const [sel, setSel] = useState<string | undefined>(() => peekProvider(id)?.services?.[0]?.id);
   const [failed, setFailed] = useState(false);
+  const [now] = useState(Date.now);
   const bodyAnim = useEntrance(60);
   const hide = useFocusHide();
 
@@ -185,7 +186,7 @@ export default function ProviderScreen() {
   const priceFrom = p.price_from ?? firstPriced?.base_price ?? null;
   const isNew = !p.rating_count;
   const open = isOpen(p);
-  const awayDate = !open && p.away_until && Date.parse(p.away_until) > Date.now() ? new Date(p.away_until) : null;
+  const awayDate = !open && p.away_until && Date.parse(p.away_until) > now ? new Date(p.away_until) : null;
   const BG = c.isDark ? '#060D20' : '#F4F6FA';
   const mapUrl = p.latitude != null && p.longitude != null ? `https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}` : null;
   const hasInfo = priceFrom != null || !!p.hours || !!p.business_address || !!mapUrl || !!p.how_it_works;

@@ -39,12 +39,17 @@ end; $$;
 create or replace function public.sync_profile_contact()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  update public.profiles p
-     set phone = coalesce(nullif(new.phone, ''), p.phone),
-         email = coalesce(nullif(new.email, ''), p.email)
-   where p.id = new.id
-     and (p.phone is distinct from coalesce(nullif(new.phone, ''), p.phone)
-       or p.email is distinct from coalesce(nullif(new.email, ''), p.email));
+  begin
+    update public.profiles p
+       set phone = coalesce(nullif(new.phone, ''), p.phone),
+           email = coalesce(nullif(new.email, ''), p.email)
+     where p.id = new.id
+       and (p.phone is distinct from coalesce(nullif(new.phone, ''), p.phone)
+         or p.email is distinct from coalesce(nullif(new.email, ''), p.email));
+  exception when unique_violation then
+    -- another profile already holds this phone/email: never fail the Auth update because of profiles
+    raise warning 'sync_profile_contact: % already used by another profile (user %)', coalesce(new.phone, new.email), new.id;
+  end;
   return new;
 end; $$;
 
@@ -55,11 +60,23 @@ create trigger on_auth_user_contact_changed
   when (old.phone is distinct from new.phone or old.email is distinct from new.email)
   execute function public.sync_profile_contact();
 
--- 3) backfill: customers only (laundry/staff phones were set by admin on purpose)
+-- 3) backfill, customers only. (Laundry/staff rows are not backfilled here; the
+--    trigger above still syncs them if their auth.users phone/email changes later.)
+--    Two steps so the unique index on profiles.phone can't fail mid-update:
+--    a) clear every drifted customer phone, b) set the real one when it's free.
 update public.profiles p
-   set phone = nullif(u.phone, '')
+   set phone = null
   from auth.users u
  where u.id = p.id
    and p.role = 'customer'
    and nullif(u.phone, '') is not null
    and p.phone is distinct from nullif(u.phone, '');
+
+update public.profiles p
+   set phone = u.phone
+  from auth.users u
+ where u.id = p.id
+   and p.role = 'customer'
+   and p.phone is null
+   and nullif(u.phone, '') is not null
+   and not exists (select 1 from public.profiles o where o.phone = u.phone and o.id <> p.id);

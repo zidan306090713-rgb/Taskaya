@@ -3,10 +3,47 @@
 //  2) {broadcast_id}: رسالة جماعية = صف واحد في broadcasts → بنبعتها لكل موبايلات المستلمين على دفعات
 // آمنة من غير مفتاح: بتاخد رقم بس وبتقرأ الباقي بنفسها، وكل حاجة بتتبعت مرة واحدة (pushed_at)
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import webpush from 'npm:web-push@3.6.7';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
+
+// Web Push (بوابة المغاسل على المتصفح): مفاتيح VAPID في secrets؛ لو مش موجودة بنكمّل بـ Expo بس
+const VAPID_PUBLIC = Deno.env.get('VAPID_PUBLIC_KEY') ?? '';
+const VAPID_PRIVATE = Deno.env.get('VAPID_PRIVATE_KEY') ?? '';
+let webOn = false;
+try {
+  if (VAPID_PUBLIC && VAPID_PRIVATE) {
+    webpush.setVapidDetails('https://taskaya-admin.zidan306090713.workers.dev', VAPID_PUBLIC, VAPID_PRIVATE);
+    webOn = true;
+  }
+} catch (e) {
+  console.error('vapid setup failed', e);
+}
+type WebSub = { endpoint: string; p256dh: string; auth: string };
+
+// بيبعت لكل متصفح مشترك، وبيشيل الاشتراكات اللي اتلغت (404/410)
+async function deliverWeb(subs: WebSub[], payload: Record<string, unknown>) {
+  if (!webOn || !subs.length) return;
+  const body = JSON.stringify(payload);
+  const dead: string[] = [];
+  await Promise.all(
+    subs.map(async (w) => {
+      try {
+        await webpush.sendNotification({ endpoint: w.endpoint, keys: { p256dh: w.p256dh, auth: w.auth } }, body, {
+          TTL: 86400,
+          urgency: 'high',
+        });
+      } catch (e) {
+        const code = (e as { statusCode?: number })?.statusCode;
+        if (code === 404 || code === 410) dead.push(w.endpoint);
+        else console.error('web push failed', code ?? e);
+      }
+    }),
+  );
+  if (dead.length) await db.from('web_push_subs').delete().in('endpoint', dead);
+}
 
 type Lang = 'ar' | 'en';
 type Msg = { to: string; title: string; body: string; sound: 'default'; channelId: string; priority: 'high'; data: Record<string, unknown> };
@@ -149,9 +186,9 @@ async function pushNotification(id: string) {
   if (!n) return new Response('skip');
 
   const bookingId: string | null = n.data?.booking_id ?? null;
-  // الموبايلات + الحجز (ومعاه اسم مقدم الخدمة) في نفس الوقت، بدل 3 طلبات ورا بعض
+  // الموبايلات + متصفحات البوابة + الحجز (ومعاه اسم مقدم الخدمة) في نفس الوقت
   // deno-lint-ignore no-explicit-any
-  const [tokRes, bkRes]: any[] = await Promise.all([
+  const [tokRes, bkRes, webRes]: any[] = await Promise.all([
     db.from('push_tokens').select('token, lang').eq('user_id', n.user_id),
     bookingId
       ? db
@@ -160,9 +197,11 @@ async function pushNotification(id: string) {
           .eq('id', bookingId)
           .maybeSingle()
       : Promise.resolve({ data: null }),
+    webOn ? db.from('web_push_subs').select('endpoint, p256dh, auth').eq('user_id', n.user_id) : Promise.resolve({ data: [] }),
   ]);
   const tokens = (tokRes.data ?? []) as Array<{ token: string; lang: string }>;
-  if (!tokens.length) return new Response('no devices');
+  const subs = (webRes.data ?? []) as WebSub[];
+  if (!tokens.length && !subs.length) return new Response('no devices');
 
   const booking = bkRes.data;
   const who: string | null = booking?.provider_profiles?.business_name?.trim() || null;
@@ -170,8 +209,7 @@ async function pushNotification(id: string) {
   const forProvider = booking && !forCustomer && booking.provider_id === n.user_id;
   const url: string = forProvider ? '/pro/requests' : n.data?.url ?? '/orders';
 
-  const messages: Msg[] = tokens.map((t) => {
-    const lang: Lang = t.lang === 'en' ? 'en' : 'ar';
+  const pairFor = (lang: Lang): [string, string] => {
     let pair: [string, string] | null = null;
     if (forCustomer || forProvider) {
       const status: string = n.data?.status ?? booking.status;
@@ -184,7 +222,11 @@ async function pushNotification(id: string) {
       };
       pair = forCustomer ? text(lang, status, ctx) : proText(lang, status, n.data?.quote ?? null, ctx);
     }
-    const [title, body] = pair ?? [n.title, n.body ?? ''];
+    return pair ?? [n.title, n.body ?? ''];
+  };
+
+  const messages: Msg[] = tokens.map((t) => {
+    const [title, body] = pairFor(t.lang === 'en' ? 'en' : 'ar');
     return {
       to: t.token,
       title,
@@ -195,7 +237,17 @@ async function pushNotification(id: string) {
       data: { url, booking_id: bookingId },
     };
   });
-  await deliver(messages);
+  if (messages.length) await deliver(messages);
+
+  if (subs.length) {
+    const [title, body] = pairFor('ar');
+    await deliverWeb(subs, {
+      title,
+      body,
+      url: forProvider && bookingId ? '/orders?open=' + bookingId : '/',
+      tag: bookingId ?? id,
+    });
+  }
   return new Response('ok');
 }
 

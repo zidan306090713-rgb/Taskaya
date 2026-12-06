@@ -532,3 +532,16 @@ export async function submitPayment(uid: string, p: { amount: number; method: Pa
   }
   return null;
 }
+
+// ================= إشعارات المتصفح (054) =================
+// rpc save_web_push / drop_web_push — الجدول web_push_subs مقفول، الدالتين بيشتغلوا على اشتراكات المغسلة بس
+
+export async function saveWebPush(sub: PushSubscription): Promise<string | null> {
+  const k = sub.toJSON().keys ?? {};
+  const { error } = await supabase.rpc('save_web_push', { p_endpoint: sub.endpoint, p_p256dh: k.p256dh ?? '', p_auth: k.auth ?? '' });
+  return error ? error.message : null;
+}
+
+export async function dropWebPush(endpoint: string): Promise<void> {
+  await supabase.rpc('drop_web_push', { p_endpoint: endpoint });
+}

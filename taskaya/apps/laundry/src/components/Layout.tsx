@@ -9,6 +9,8 @@ import { useTheme } from '../lib/theme';
 import { useToast } from '../lib/toast';
 import { Ico } from './Ico';
 import { OrbitLogo } from './OrbitLogo';
+import { PushBridge } from './PushBridge';
+import { disablePush } from '../lib/webpush';
 
 const NAV = [
   { to: '/', e: '🏠', label: 'الرئيسية', short: 'الرئيسية' },
@@ -28,6 +30,7 @@ export default function Layout() {
   const fresh = (orders?.list ?? []).filter((o) => statusOf(o.status).tab === 'new').length;
 
   const logout = async () => {
+    await disablePush().catch(() => {});
     await signOut();
     qc.clear();
   };
@@ -115,6 +118,7 @@ export default function Layout() {
       </header>
 
       <main className="main">
+        <PushBridge />
         {/* الصفحة بتتحمّل لوحدها (lazy) — الهيكل والقايمة بيفضلوا ظاهرين */}
         <Suspense fallback={<div className="page"><div className="card card-skel" /></div>}>
           <Outlet />

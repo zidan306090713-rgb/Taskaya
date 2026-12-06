@@ -471,3 +471,16 @@ export async function answerQuote(bookingId: string, accept: boolean, reason?: s
   });
   return { status: (data as string | null) ?? null, error };
 }
+
+// العميل يلغي طلبه (الداتابيز بتسمح بس قبل استلام السجاد: CANCEL_NOT_ALLOWED_NOW)
+export async function cancelBooking(bookingId: string, reason: string) {
+  invalidateBookings();
+  const { data, error } = await supabase
+    .from('bookings')
+    .update({ status: 'cancelled', cancel_reason: reason.trim() })
+    .eq('id', bookingId)
+    .select('id')
+    .maybeSingle();
+  if (!error && !data) return { error: { message: 'NOT_FOUND' } };
+  return { error };
+}

@@ -10,7 +10,7 @@ import { GlowBg } from '@/components/home/GlowBg';
 import { CouponField } from '@/components/coupons/CouponField';
 import { Skeleton, SkeletonText } from '@/components/ui/Skeleton';
 import { isRTL, lang, tr } from '@/i18n';
-import { answerQuote, Booking, getMyBookings, myReviewOf } from '@/lib/api';
+import { answerQuote, Booking, cancelBooking, getMyBookings, myReviewOf } from '@/lib/api';
 import { RateBox } from '@/components/orders/RateBox';
 import { usePullRefresh } from '@/components/ui/Refresh';
 import { takeRateNudge } from '@/lib/rateNudge';
@@ -63,6 +63,13 @@ const REJECT_REASONS = [
   { ar: 'لقيت عرض أحسن', en: 'Found a better offer' },
   { ar: 'غيّرت رأيي', en: 'Changed my mind' },
 ];
+// أسباب جاهزة لإلغاء الطلب + الحالات اللي العميل يقدر يلغي فيها (قبل استلام السجاد)
+const CANCEL_REASONS = [
+  { ar: 'غيّرت رأيي', en: 'Changed my mind' },
+  { ar: 'الميعاد مش مناسب', en: 'Timing does not suit me' },
+  { ar: 'طلبت بالغلط', en: 'Ordered by mistake' },
+];
+const PRE_PICKUP = ['pending', 'accepted', 'quotation_submitted', 'confirmed'];
 
 const locale = () => (lang === 'ar' ? 'ar-EG' : 'en-US');
 const EGP = () => tr('ج.م', 'EGP');
@@ -224,6 +231,29 @@ function OrderSheet({ b, onClose, onChanged }: { b: Booking; onClose: () => void
   const [coupon, setCoupon] = useState<string | null>(b.coupon_id ?? null);
   const [disc, setDisc] = useState(Number(b.discount_amount ?? 0));
   const beforeQuote = ['pending', 'accepted', 'quotation_submitted'].includes(b.status);
+  const canCancel = PRE_PICKUP.includes(b.status) || (b.status === AWAITING && PRE_PICKUP.includes(b.quote_prev_status ?? 'pending'));
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cReason, setCReason] = useState('');
+  const [cBusy, setCBusy] = useState(false);
+  const [cErr, setCErr] = useState('');
+  const doCancel = async () => {
+    setCErr('');
+    if (!cReason.trim()) {
+      setCErr(tr('اختار أو اكتب سبب الإلغاء', 'Pick or write a reason'));
+      return;
+    }
+    setCBusy(true);
+    const { error } = await cancelBooking(b.id, cReason);
+    setCBusy(false);
+    if (error) {
+      setCErr(String(error.message).includes('CANCEL_NOT_ALLOWED_NOW')
+        ? tr('مينفعش يتلغي بعد ما السجاد اتستلم', 'Can’t cancel after pickup')
+        : tr('حصلت مشكلة، حاول تاني', 'Something went wrong, please try again'));
+      return;
+    }
+    setCancelOpen(false);
+    onChanged();
+  };
   const price = b.final_price ?? b.quoted_price;
   const when = whenOf(b);
 
@@ -400,6 +430,50 @@ function OrderSheet({ b, onClose, onChanged }: { b: Booking; onClose: () => void
                     </View>
                   )}
                   {err ? <Text style={styles.quoteWarn}>{err}</Text> : null}
+                </View>
+              ) : null}
+
+              {canCancel && !cancelOpen ? (
+                <Pressable onPress={() => setCancelOpen(true)} style={styles.cancelLink} accessibilityRole="button">
+                  <Ionicons name="close-circle-outline" size={18} color={c.dangerText} />
+                  <Text style={styles.cancelLinkText}>{tr('إلغاء الطلب', 'Cancel order')}</Text>
+                </Pressable>
+              ) : null}
+
+              {canCancel && cancelOpen ? (
+                <View style={styles.cancelBox}>
+                  <Text style={styles.reasonLbl}>{tr('ليه عايز تلغي الطلب؟', 'Why do you want to cancel?')}</Text>
+                  <View style={styles.reasonChips}>
+                    {CANCEL_REASONS.map((r) => {
+                      const on = cReason === L(r);
+                      return (
+                        <Pressable key={r.en} onPress={() => setCReason(on ? '' : L(r))} style={[styles.rChip, on && styles.rChipOn]} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+                          <Text style={[styles.rChipText, on && styles.rChipTextOn]}>{L(r)}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <TextInput
+                    value={cReason}
+                    onChangeText={setCReason}
+                    placeholder={tr('أو اكتب السبب…', 'Or write the reason…')}
+                    placeholderTextColor={c.iconMuted}
+                    maxLength={200}
+                    multiline
+                    style={[styles.reasonInput, { textAlign: isRTL ? 'right' : 'left' }]}
+                  />
+                  {b.status !== 'pending' ? (
+                    <Text style={styles.quoteWarn}>{tr('المغسلة هيوصلها إن الطلب اتلغى.', 'The laundry will be notified.')}</Text>
+                  ) : null}
+                  <View style={styles.quoteBtns}>
+                    <Pressable style={[styles.qBtn, styles.qGhost]} onPress={() => { setCancelOpen(false); setCErr(''); }} disabled={cBusy}>
+                      <Text style={styles.qGhostText}>{tr('رجوع', 'Back')}</Text>
+                    </Pressable>
+                    <Pressable style={[styles.qBtn, { backgroundColor: c.dangerText }]} onPress={doCancel} disabled={cBusy}>
+                      {cBusy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.qText}>{tr('تأكيد الإلغاء', 'Confirm cancel')}</Text>}
+                    </Pressable>
+                  </View>
+                  {cErr ? <Text style={styles.quoteWarn}>{cErr}</Text> : null}
                 </View>
               ) : null}
             </ScrollView>
@@ -731,6 +805,9 @@ const makeStyles = (c: Palette) =>
     qGhost: { backgroundColor: c.chipBg, borderWidth: 1, borderColor: c.chipBorder },
     qGhostText: { fontFamily: fonts.bold, fontSize: 14, color: c.ink },
     qText: { fontFamily: fonts.bold, fontSize: 14, color: '#FFFFFF' },
+    cancelLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, borderRadius: 14, borderWidth: 1, borderColor: c.dangerBorder, backgroundColor: c.dangerBg },
+    cancelLinkText: { fontFamily: fonts.bold, fontSize: 14, color: c.dangerText },
+    cancelBox: { padding: 14, borderRadius: 16, backgroundColor: c.dangerBg, borderWidth: 1, borderColor: c.dangerBorder, gap: 10 },
 
     emptyWrap: { alignItems: 'center', marginTop: 48, gap: 10 },
     emptyIcon: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft, borderWidth: 1.5, borderColor: c.accentBorder },

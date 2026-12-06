@@ -109,7 +109,7 @@ export function rpcError(e: unknown): string {
 export type WeekRow = {
   provider_id: string; name: string; logo_url: string | null; phone: string | null;
   orders_done: number; sales: number; commission: number; coupon_credit: number;
-  paid: number; adjustments: number; opening: number; week_net: number; closing: number;
+  paid: number; settled: number; paid_out: number; online_earning: number; adjustments: number; opening: number; week_net: number; closing: number;
 };
 
 const cairoDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -149,6 +149,6 @@ export async function fetchWeek(weekStart: string): Promise<WeekRow[]> {
   return ((data ?? []) as WeekRow[]).map((r) => ({
     ...r,
     orders_done: n(r.orders_done), sales: n(r.sales), commission: n(r.commission), coupon_credit: n(r.coupon_credit),
-    paid: n(r.paid), adjustments: n(r.adjustments), opening: n(r.opening), week_net: n(r.week_net), closing: n(r.closing),
+    paid: n(r.paid), settled: n(r.settled), paid_out: n(r.paid_out), online_earning: n(r.online_earning), adjustments: n(r.adjustments), opening: n(r.opening), week_net: n(r.week_net), closing: n(r.closing),
   }));
 }

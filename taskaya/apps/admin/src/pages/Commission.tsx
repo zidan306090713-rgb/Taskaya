@@ -133,17 +133,17 @@ function Closing({ v }: { v: number }) {
 
 function weekMessage(r: WeekRow, start: string) {
   const due = r.closing > 0 ? `المطلوب ${num(r.closing)} ج` : r.closing < 0 ? `ليكي ${num(-r.closing)} ج` : 'الحساب متسوّي';
-  return `حساب ${r.name} عن أسبوع ${weekShort(start)}: عمولة ${num(r.commission)}، كوبونات −${num(-r.coupon_credit)}، مدفوع ${num(-r.paid)}، ${due}`;
+  return `حساب ${r.name} عن أسبوع ${weekShort(start)}: عمولة ${num(r.commission)}، كوبونات −${num(-r.coupon_credit)}${r.settled ? `، سدّدتي ${num(r.settled)}` : ''}${r.paid_out ? `، حوّلنالك ${num(r.paid_out)}` : ''}${r.adjustments ? `، تسويات ${num(r.adjustments)}` : ''}، ${due}`;
 }
 
 function downloadCsv(rows: WeekRow[], start: string) {
-  const head = ['المغسلة', 'الموبايل', 'طلبات اتسلّمت', 'المبيعات', 'العمولة', 'كوبونات', 'اتدفع', 'تسويات', 'رصيد قبل', 'صافي الأسبوع', 'الرصيد'];
+  const head = ['المغسلة', 'الموبايل', 'طلبات اتسلّمت', 'المبيعات', 'العمولة', 'كوبونات', 'سدّدت', 'حوّلنالها', 'تسويات', 'رصيد قبل', 'صافي الأسبوع', 'الرصيد'];
   const cell = (v: string | number | null) => {
     const t = String(v ?? '');
     return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
   };
   const lines = [head, ...rows.map((r) => [
-    r.name, r.phone, r.orders_done, r2(r.sales), r2(r.commission), r2(r.coupon_credit), r2(-r.paid), r2(r.adjustments),
+    r.name, r.phone, r.orders_done, r2(r.sales), r2(r.commission), r2(r.coupon_credit), r2(r.settled), r2(r.paid_out), r2(r.adjustments),
     r2(r.opening), r2(r.week_net), r2(r.closing),
   ])].map((l) => l.map(cell).join(','));
   const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
@@ -194,7 +194,8 @@ function WeekTab({ onStatement }: { onStatement: (p: BalanceRow) => void }) {
         <Kpi icon="💰" label="عمولة الأسبوع" value={isLoading ? <SkText w={110} /> : money(sum((r) => r.commission))}
           sub={data ? `${sum((r) => r.orders_done)} طلب اتسلّم · مبيعات ${money(sum((r) => r.sales))}` : undefined} />
         <Kpi icon="🎟️" label="كوبونات على تاسكاية" value={isLoading ? <SkText w={110} /> : money(-sum((r) => r.coupon_credit))} tone="green" />
-        <Kpi icon="✅" label="اتدفع" value={isLoading ? <SkText w={110} /> : money(-sum((r) => r.paid))} />
+        <Kpi icon="✅" label="سدّدت المغاسل" value={isLoading ? <SkText w={110} /> : money(sum((r) => r.settled))}
+          sub={data && sum((r) => r.paid_out) ? `حوّلنا للمغاسل ${money(sum((r) => r.paid_out))}` : undefined} />
         <Kpi icon="⏳" label="الباقي على المغاسل" value={isLoading ? <SkText w={110} /> : money(sum((r) => Math.max(r.closing, 0)))} tone="red" />
       </div>
 
@@ -205,12 +206,12 @@ function WeekTab({ onStatement }: { onStatement: (p: BalanceRow) => void }) {
             <thead>
               <tr>
                 <th>المغسلة</th><th>طلبات اتسلّمت</th><th>المبيعات</th><th>العمولة</th><th>كوبونات</th>
-                <th>اتدفع</th><th>رصيد قبل</th><th>صافي الأسبوع</th>
+                <th>سدّدت</th><th>حوّلنالها</th><th>تسويات</th><th>رصيد قبل</th><th>صافي الأسبوع</th>
                 <th>{start === thisWeek ? 'الرصيد دلوقتي' : 'الرصيد آخر الأسبوع'}</th><th />
               </tr>
             </thead>
             <tbody>
-              {isLoading ? <SkRows cols={10} rows={6} /> : null}
+              {isLoading ? <SkRows cols={12} rows={6} /> : null}
               {rows.map((r) => (
                 <Fragment key={r.provider_id}>
                   <tr>
@@ -222,7 +223,9 @@ function WeekTab({ onStatement }: { onStatement: (p: BalanceRow) => void }) {
                     <td className="num">{money(r.sales)}</td>
                     <td className="num">{money(r.commission)}</td>
                     <td className="num">{r.coupon_credit ? `−${money(-r.coupon_credit)}` : '—'}</td>
-                    <td className="num">{r.paid ? money(-r.paid) : '—'}</td>
+                    <td className="num">{r.settled ? money(r.settled) : '—'}</td>
+                    <td className="num">{r.paid_out ? money(r.paid_out) : '—'}</td>
+                    <td className="num">{r.adjustments ? money(r.adjustments) : '—'}</td>
                     <td className="num">{money(r.opening)}</td>
                     <td className="num">{money(r.week_net)}</td>
                     <td><Closing v={r.closing} /></td>
@@ -243,7 +246,7 @@ function WeekTab({ onStatement }: { onStatement: (p: BalanceRow) => void }) {
                     </td>
                   </tr>
                   {payId === r.provider_id ? (
-                    <tr><td colSpan={10}><PayRow r={r} start={start} onDone={() => setPayId(null)} /></td></tr>
+                    <tr><td colSpan={12}><PayRow r={r} start={start} onDone={() => setPayId(null)} /></td></tr>
                   ) : null}
                 </Fragment>
               ))}

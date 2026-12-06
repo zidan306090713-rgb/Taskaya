@@ -1,5 +1,6 @@
 // manage-staff: إنشاء/تعديل/إيقاف/حذف أعضاء فريق الإدارة
 // مسموح بس لحد معاه صلاحية "إدارة الفريق". ومحدش يقدر يعدّل المالك أو يعدّل نفسه.
+// عضو الفريق (مش المالك) مايقدرش يدّي صلاحية أعلى منه ولا "إدارة الفريق"، ولا يلمس عضو أعلى منه.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const CORS = {
@@ -19,6 +20,18 @@ function cleanPerms(p: any): Perms | null {
   if (!p || typeof p !== 'object') return null;
   if (![p.bookings, p.providers, p.catalog].every((x) => LEVELS.includes(x))) return null;
   return { home: !!p.home, money: !!p.money, team: !!p.team, bookings: p.bookings, providers: p.providers, catalog: p.catalog };
+}
+const RANK: Record<Level, number> = { none: 0, view: 1, edit: 2 };
+// a ⊆ b : every permission in a is also in b (so nobody hands out more than they have)
+function within(a: Perms, b: Perms): boolean {
+  return (
+    (!a.home || b.home) &&
+    (!a.money || b.money) &&
+    (!a.team || b.team) &&
+    RANK[a.bookings] <= RANK[b.bookings] &&
+    RANK[a.providers] <= RANK[b.providers] &&
+    RANK[a.catalog] <= RANK[b.catalog]
+  );
 }
 const errMsg = (e: unknown) => (e as { message?: string })?.message ?? String(e);
 async function must(p: PromiseLike<{ error: unknown }>) {
@@ -41,8 +54,33 @@ Deno.serve(async (req) => {
   if (canTeam !== true) return json({ error: 'NOT_ALLOWED' }, 403);
   const { data: who } = await asUser.auth.getUser(authHeader.replace(/^Bearer\s+/i, ''));
   const callerId = who.user?.id;
+  if (!callerId) return json({ error: 'NOT_ALLOWED' }, 403);
 
   const db = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+
+  // المالك (admin) يعمل أي حاجة. عضو الفريق اللي معاه "إدارة الفريق":
+  //  - ميدّيش "إدارة الفريق" لحد (المالك بس)
+  //  - ميدّيش صلاحية أعلى من صلاحياته هو
+  //  - ميلمسش عضو صلاحياته أعلى منه أو معاه "إدارة الفريق" (عشان مياخدش حسابه بكلمة سر جديدة)
+  const { data: me } = await db.from('profiles').select('role, is_active').eq('id', callerId).maybeSingle();
+  const isOwner = me?.role === 'admin' && me.is_active === true;
+  let myPerms: Perms | null = null;
+  if (!isOwner) {
+    const { data: mp } = await db
+      .from('staff_permissions')
+      .select('home, money, bookings, providers, catalog, team')
+      .eq('user_id', callerId)
+      .maybeSingle();
+    myPerms = cleanPerms(mp);
+    if (!myPerms?.team) return json({ error: 'NOT_ALLOWED' }, 403);
+  }
+  // null = مسموح، غير كده = كود الخطأ
+  const checkGrant = (p: Perms): string | null => {
+    if (isOwner || !myPerms) return null;
+    if (p.team) return 'OWNER_ONLY_TEAM';
+    if (!within(p, myPerms)) return 'PERMS_ABOVE_YOURS';
+    return null;
+  };
 
   // deno-lint-ignore no-explicit-any
   let b: any;
@@ -58,6 +96,15 @@ Deno.serve(async (req) => {
     if (id === callerId) return 'NOT_SELF';
     const { data } = await db.from('profiles').select('role').eq('id', id).maybeSingle();
     if (!data || data.role !== 'staff') return 'NOT_STAFF';
+    if (!isOwner && myPerms) {
+      const { data: tp } = await db
+        .from('staff_permissions')
+        .select('home, money, bookings, providers, catalog, team')
+        .eq('user_id', id)
+        .maybeSingle();
+      const target = cleanPerms(tp);
+      if (target && (target.team || !within(target, myPerms))) return 'TARGET_PROTECTED';
+    }
     return null;
   };
   const cleanName = (n: unknown) => String(n ?? '').trim().replace(/\s+/g, ' ');
@@ -73,6 +120,8 @@ Deno.serve(async (req) => {
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'BAD_EMAIL' }, 400);
         if (password.length < 8) return json({ error: 'WEAK_PASSWORD' }, 400);
         if (!perms) return json({ error: 'BAD_PERMS' }, 400);
+        const denied = checkGrant(perms);
+        if (denied) return json({ error: denied }, 403);
 
         const { data: c, error: e } = await db.auth.admin.createUser({
           email,
@@ -103,6 +152,8 @@ Deno.serve(async (req) => {
         if (bad) return json({ error: bad }, 400);
         const perms = cleanPerms(b.perms);
         if (!perms) return json({ error: 'BAD_PERMS' }, 400);
+        const denied = checkGrant(perms);
+        if (denied) return json({ error: denied }, 403);
         const name = cleanName(b.full_name);
         if (name) {
           if (name.split(' ').length < 3) return json({ error: 'NAME_3_PARTS' }, 400);

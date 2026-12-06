@@ -30,7 +30,23 @@ const ERRORS: Record<string, string> = {
   WEAK_PASSWORD: 'كلمة السر لازم 8 حروف على الأقل',
   BAD_PERMS: 'الصلاحيات مش صح',
   EMAIL_EXISTS: 'الإيميل ده مسجّل قبل كده',
+  OWNER_ONLY_TEAM: 'صلاحية "إدارة الفريق" بيديها المالك بس',
+  PERMS_ABOVE_YOURS: 'مينفعش تدّي صلاحية أعلى من صلاحياتك',
+  TARGET_PROTECTED: 'العضو ده صلاحياته أعلى منك أو بيدير الفريق، المالك بس اللي يعدّله',
 };
+
+// عضو الفريق (مش المالك) يقدر يدّي بس اللي معاه
+const RANK = { none: 0, view: 1, edit: 2 } as const;
+export function permsWithin(a: Perms, b: Perms): boolean {
+  return (
+    (!a.home || b.home) &&
+    (!a.money || b.money) &&
+    (!a.team || b.team) &&
+    RANK[a.bookings] <= RANK[b.bookings] &&
+    RANK[a.providers] <= RANK[b.providers] &&
+    RANK[a.catalog] <= RANK[b.catalog]
+  );
+}
 
 export async function staffAction<T = { ok?: boolean; id?: string; deactivated?: boolean }>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke('manage-staff', { body });

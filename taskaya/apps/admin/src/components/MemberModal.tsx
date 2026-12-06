@@ -1,8 +1,8 @@
 import { Ico } from './Ico';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { NO_PERMS, type Level, type Perms } from '../lib/auth';
-import { genPassword, staffAction, type Member } from '../lib/team';
+import { NO_PERMS, OWNER_PERMS, useAuth, type Level, type Perms } from '../lib/auth';
+import { genPassword, permsWithin, staffAction, type Member } from '../lib/team';
 
 const LEVEL_SECTIONS = [
   { k: 'bookings', icon: '📋', label: 'الطلبات' },
@@ -17,7 +17,14 @@ const LEVELS: { v: Level; label: string }[] = [
 
 export default function MemberModal({ member, onClose }: { member: Member | null; onClose: () => void }) {
   const qc = useQueryClient();
+  const { admin } = useAuth();
+  const isOwner = admin?.role === 'admin';
+  const mine: Perms = isOwner ? OWNER_PERMS : (admin?.perms ?? NO_PERMS);
+  const RANK = { none: 0, view: 1, edit: 2 } as const;
+  const canGive = (s: 'bookings' | 'providers' | 'catalog', l: Level) => RANK[l] <= RANK[mine[s]];
   const isNew = !member;
+  // عضو صلاحياته أعلى مني أو بيدير الفريق → المالك بس يعدّله
+  const locked = !isNew && !isOwner && !!member.perms && (member.perms.team || !permsWithin(member.perms, mine));
   const [name, setName] = useState(member?.full_name ?? '');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState(() => genPassword());
@@ -84,6 +91,7 @@ export default function MemberModal({ member, onClose }: { member: Member | null
     onError,
   });
   const busy = save.isPending || toggleActive.isPending || resetPw.isPending || del.isPending;
+  const off = busy || locked; // أزرار الحفظ والحساب بس (الإغلاق يفضل شغال)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onClose();
@@ -154,20 +162,22 @@ export default function MemberModal({ member, onClose }: { member: Member | null
 
               <section className="section">
                 <h3>الصلاحيات</h3>
+                {locked ? <div className="alert">العضو ده صلاحياته أعلى منك أو بيدير الفريق، المالك بس اللي يعدّله.</div> : null}
+                {!isOwner && !locked ? <p className="muted small">تقدر تدّي بس الصلاحيات اللي معاك انت.</p> : null}
                 <label className="flag">
                   <div><b><Ico e="🏠" /> الرئيسية</b><div className="muted small">الأرقام والرسم وآخر الطلبات</div></div>
-                  <input type="checkbox" className="switch" checked={perms.home} onChange={(e) => setPerms({ ...perms, home: e.target.checked })} />
+                  <input type="checkbox" className="switch" disabled={locked || (!mine.home && !perms.home)} checked={perms.home} onChange={(e) => setPerms({ ...perms, home: e.target.checked })} />
                 </label>
                 <label className="flag">
                   <div><b><Ico e="💰" /> الإيرادات والعمولة</b><div className="muted small">كروت الفلوس في الرئيسية</div></div>
-                  <input type="checkbox" className="switch" checked={perms.money} onChange={(e) => setPerms({ ...perms, money: e.target.checked })} />
+                  <input type="checkbox" className="switch" disabled={locked || (!mine.money && !perms.money)} checked={perms.money} onChange={(e) => setPerms({ ...perms, money: e.target.checked })} />
                 </label>
                 {LEVEL_SECTIONS.map((s) => (
                   <div key={s.k} className="perm-row">
                     <b><Ico e={s.icon} /> {s.label}</b>
                     <div className="seg small-seg">
                       {LEVELS.map((l) => (
-                        <button key={l.v} type="button" className={perms[s.k] === l.v ? 'on' : ''} onClick={() => setPerms({ ...perms, [s.k]: l.v })}>
+                        <button key={l.v} type="button" disabled={locked || !canGive(s.k, l.v)} className={perms[s.k] === l.v ? 'on' : ''} onClick={() => setPerms({ ...perms, [s.k]: l.v })}>
                           {l.label}
                         </button>
                       ))}
@@ -175,8 +185,8 @@ export default function MemberModal({ member, onClose }: { member: Member | null
                   </div>
                 ))}
                 <label className="flag">
-                  <div><b><Ico e="👥" /> إدارة الفريق</b><div className="muted small">يضيف ويعدّل الأعضاء (ماعدا حسابك وحسابه)</div></div>
-                  <input type="checkbox" className="switch" checked={perms.team} onChange={(e) => setPerms({ ...perms, team: e.target.checked })} />
+                  <div><b><Ico e="👥" /> إدارة الفريق</b><div className="muted small">{isOwner ? 'يضيف ويعدّل الأعضاء اللي صلاحياتهم أقل منه' : 'المالك بس اللي يدّي الصلاحية دي'}</div></div>
+                  <input type="checkbox" className="switch" disabled={!isOwner} checked={perms.team} onChange={(e) => setPerms({ ...perms, team: e.target.checked })} />
                 </label>
               </section>
 
@@ -185,11 +195,11 @@ export default function MemberModal({ member, onClose }: { member: Member | null
                   <h3>الحساب</h3>
                   {newPw === null ? (
                     <div className="actions">
-                      <button className="btn btn-neutral" disabled={busy} onClick={() => { setErr(''); setPwDone(''); setNewPw(genPassword()); }}><Ico e="🔑" /> كلمة سر جديدة</button>
-                      <button className="btn btn-neutral" disabled={busy} onClick={() => { setErr(''); toggleActive.mutate(); }}>
+                      <button className="btn btn-neutral" disabled={off} onClick={() => { setErr(''); setPwDone(''); setNewPw(genPassword()); }}><Ico e="🔑" /> كلمة سر جديدة</button>
+                      <button className="btn btn-neutral" disabled={off} onClick={() => { setErr(''); toggleActive.mutate(); }}>
                         {member.is_active ? '⏸ إيقاف الحساب' : '▶ تفعيل الحساب'}
                       </button>
-                      <button className="btn btn-danger" disabled={busy} onClick={() => { setErr(''); setConfirmDel(true); }}><Ico e="🗑" /> حذف</button>
+                      <button className="btn btn-danger" disabled={off} onClick={() => { setErr(''); setConfirmDel(true); }}><Ico e="🗑" /> حذف</button>
                     </div>
                   ) : (
                     <div className="reason">
@@ -229,7 +239,7 @@ export default function MemberModal({ member, onClose }: { member: Member | null
         {!created ? (
           <footer className="wizard-foot">
             <button className="btn btn-neutral" onClick={onClose} disabled={busy}>إلغاء</button>
-            <button className="btn btn-primary" disabled={busy} onClick={() => { setErr(''); save.mutate(); }}>
+            <button className="btn btn-primary" disabled={off} onClick={() => { setErr(''); save.mutate(); }}>
               {save.isPending ? '…' : isNew ? '✓ إنشاء الحساب' : 'حفظ التعديلات'}
             </button>
           </footer>

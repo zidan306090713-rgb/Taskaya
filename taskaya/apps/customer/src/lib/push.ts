@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { lang } from '@/i18n';
+import { isProvider } from '@/lib/provider';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -81,8 +82,15 @@ export async function unregisterPush() {
   myToken = null;
 }
 
-function openFrom(resp: Notifications.NotificationResponse | null | undefined) {
-  const data = resp?.notification.request.content.data as { url?: string; booking_id?: string | null } | undefined;
+async function openFrom(resp: Notifications.NotificationResponse | null | undefined) {
+  const data = resp?.notification.request.content.data as { url?: string; booking_id?: string | null; post_id?: string | null } | undefined;
+  // المنشورات (056): تاب "المنشورات" عند العميل ويفتح المنشور نفسه — المغاسل بتشوفها في بوابة المغسلة مش في التطبيق
+  if (data?.url === '/posts') {
+    const { data: s } = await supabase.auth.getSession();
+    if (isProvider(s.session)) return;
+    router.navigate((data.post_id ? { pathname: '/posts', params: { open: data.post_id } } : '/posts') as never);
+    return;
+  }
   if (data?.url) router.navigate((data.booking_id && (data.url === '/orders' || data.url === '/pro/requests') ? { pathname: data.url, params: { open: data.booking_id } } : data.url) as never);
 }
 
@@ -94,7 +102,7 @@ export function usePushSetup(uid: string | undefined) {
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
-    const sub = Notifications.addNotificationResponseReceivedListener(openFrom);
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => void openFrom(r));
     Notifications.getLastNotificationResponseAsync()
       .then(openFrom)
       .catch(() => {});

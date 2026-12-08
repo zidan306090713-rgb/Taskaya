@@ -120,8 +120,19 @@ export function textOf(i: InboxItem): { title: string; body: string } {
     return { title: tr(...t), body: svc };
   }
   if (i.kind === 'booking' && !i.is_customer && i.status) return proTextOf(i);
+  // عناوين إشعارات المنشورات (056) بلغة التطبيق — الكلام اللي جوه (اسم المغسلة/السعر/الرقم) زي ما هو
+  const pt = i.url === '/posts' ? POST_TITLES[i.title] : undefined;
+  if (pt) return { title: tr(...pt), body: i.body ?? '' };
   return { title: i.title, body: i.body ?? '' };
 }
+
+const POST_TITLES: Record<string, [string, string]> = {
+  'منشور جديد': ['منشور جديد', 'New post'],
+  'عرض سعر جديد على منشورك': ['عرض سعر جديد على منشورك', 'New offer on your post'],
+  'عرض اتعدّل على منشورك': ['عرض اتعدّل على منشورك', 'An offer on your post was updated'],
+  'منشور اتقفل': ['منشور اتقفل', 'Post closed'],
+  'العميل اختار عرض تاني': ['العميل اختار عرض تاني', 'The customer chose another offer'],
+};
 
 // نفس نصوص push بتاعة مقدم الخدمة (send-push → proText)
 function proTextOf(i: InboxItem): { title: string; body: string } {

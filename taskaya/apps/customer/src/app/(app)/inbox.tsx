@@ -95,7 +95,9 @@ export default function Inbox() {
   function press(i: InboxItem) {
     markRead(i.id);
     if (i.kind === 'booking') return goTab(pro ? 'requests' : 'orders', i.booking_id ? { open: i.booking_id } : undefined);
-    if (i.url && i.url !== '/inbox' && i.url !== '/') {
+    // إشعارات المنشورات: العميل → تاب المنشورات، والمغسلة بتردّ من البوابة (مفيش تاب منشورات في تطبيقها)
+    if (i.url === '/posts' && !pro) return goTab('posts');
+    if (i.url && i.url !== '/inbox' && i.url !== '/' && i.url !== '/posts') {
       const tab = i.url.split('/').filter(Boolean).pop();
       if (tab) return goTab(tab);
     }

@@ -7,6 +7,7 @@ import { useAuth } from './lib/auth';
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Login = lazy(() => import('./pages/Login'));
 const Orders = lazy(() => import('./pages/Orders'));
+const Posts = lazy(() => import('./pages/Posts'));
 const Profile = lazy(() => import('./pages/Profile'));
 const WalletPage = lazy(() => import('./pages/Wallet'));
 
@@ -27,6 +28,7 @@ export default function App() {
       <Route element={<RequireLaundry><Layout /></RequireLaundry>}>
         <Route index element={<Dashboard />} />
         <Route path="orders" element={<Orders />} />
+        <Route path="posts" element={<Posts />} />
         <Route path="wallet" element={<WalletPage />} />
         <Route path="profile" element={<Profile />} />
       </Route>

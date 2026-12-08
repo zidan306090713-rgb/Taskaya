@@ -3,7 +3,7 @@ import { useState, Suspense } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useUid } from '../lib/auth';
 import { signOut, updateLaundry } from '../lib/data';
-import { toEdit, useLaundry, useOrders } from '../lib/queries';
+import { isFreshPost, toEdit, useLaundry, useOrders, usePosts } from '../lib/queries';
 import { statusOf } from '../lib/status';
 import { useTheme } from '../lib/theme';
 import { useToast } from '../lib/toast';
@@ -14,7 +14,8 @@ import { disablePush } from '../lib/webpush';
 
 const NAV = [
   { to: '/', e: '🏠', label: 'الرئيسية', short: 'الرئيسية' },
-  { to: '/orders', e: '📋', label: 'الطلبات', short: 'الطلبات', badge: true },
+  { to: '/orders', e: '📋', label: 'الطلبات', short: 'الطلبات', badge: 'orders' },
+  { to: '/posts', e: '💬', label: 'المنشورات', short: 'المنشورات', badge: 'posts' },
   { to: '/wallet', e: '💰', label: 'المحفظة', short: 'المحفظة' },
   { to: '/profile', e: '🏪', label: 'بيانات المغسلة', short: 'المغسلة' },
 ];
@@ -27,7 +28,11 @@ export default function Layout() {
   const { data: me } = useLaundry();
   const { data: orders } = useOrders();
   const [switching, setSwitching] = useState(false);
-  const fresh = (orders?.list ?? []).filter((o) => statusOf(o.status).tab === 'new').length;
+  const { data: posts } = usePosts();
+  const freshOrders = (orders?.list ?? []).filter((o) => statusOf(o.status).tab === 'new').length;
+  // الرقم جنب "المنشورات" = منشورات مفتوحة لسه مبعتّش عليها عرض
+  const freshPosts = (posts ?? []).filter(isFreshPost).length;
+  const badgeOf = (b?: string) => (b === 'orders' ? freshOrders : b === 'posts' ? freshPosts : 0);
 
   const logout = async () => {
     await disablePush().catch(() => {});
@@ -62,7 +67,7 @@ export default function Layout() {
             <NavLink key={n.to} to={n.to} end className={({ isActive }) => `nav-item${isActive ? ' on' : ''}`}>
               <Ico e={n.e} />
               <span>{n.label}</span>
-              {n.badge && fresh ? <span className="nav-badge">{fresh.toLocaleString('ar-EG')}</span> : null}
+              {badgeOf(n.badge) ? <span className="nav-badge">{badgeOf(n.badge).toLocaleString('ar-EG')}</span> : null}
             </NavLink>
           ))}
         </nav>
@@ -130,7 +135,7 @@ export default function Layout() {
           <NavLink key={n.to} to={n.to} end className={({ isActive }) => `bn-item${isActive ? ' on' : ''}`}>
             <span className="bn-ic">
               <Ico e={n.e} size={20} />
-              {n.badge && fresh ? <i>{fresh.toLocaleString('ar-EG')}</i> : null}
+              {badgeOf(n.badge) ? <i>{badgeOf(n.badge).toLocaleString('ar-EG')}</i> : null}
             </span>
             <span>{n.short}</span>
           </NavLink>

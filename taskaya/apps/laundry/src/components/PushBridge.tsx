@@ -30,9 +30,11 @@ export function PushBridge() {
     if (!pushSupported()) return;
     const onMsg = (e: MessageEvent) => {
       const m = e.data as { type?: string; url?: string } | null;
-      if (m?.type === 'taskaya:refresh') void qc.invalidateQueries({ queryKey: ['orders'] });
-      if (m?.type === 'taskaya:open' && m.url?.startsWith('/')) {
+      if (m?.type === 'taskaya:refresh' || m?.type === 'taskaya:open') {
         void qc.invalidateQueries({ queryKey: ['orders'] });
+        void qc.invalidateQueries({ queryKey: ['posts'] });
+      }
+      if (m?.type === 'taskaya:open' && m.url?.startsWith('/')) {
         nav(m.url);
       }
     };

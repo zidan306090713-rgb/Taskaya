@@ -545,3 +545,107 @@ export async function saveWebPush(sub: PushSubscription): Promise<string | null>
 export async function dropWebPush(endpoint: string): Promise<void> {
   await supabase.rpc('drop_web_push', { p_endpoint: endpoint });
 }
+
+// ================= المنشورات (056) =================
+// العميل بينشر طلب → كل المغاسل المعتمدة تشوفه وتبعت عرض. مفيش أي بيانات للعميل قبل ما يقبل عرضك.
+
+export type PostStatus = 'open' | 'expired' | 'accepted' | 'closed';
+export type MyPostOffer = { id: string; price: number; note: string | null; status: 'pending' | 'accepted' | 'rejected' | 'withdrawn' };
+export type Post = {
+  id: string;
+  number: number;
+  body: string;
+  images: string[]; // مسارات في bucket posts (خاص) — بنعرضها بروابط موقّعة
+  createdAt: string;
+  expiresAt: string;
+  status: PostStatus;
+  area: string | null;
+  distanceKm: number | null;
+  offersCount: number;
+  myOffer: MyPostOffer | null;
+  bookingId: string | null; // لما عرضي يتقبل: رقم الطلب (من الطلبات بتاعتي)
+};
+
+type PostRow = {
+  id: string;
+  post_number: number;
+  body: string;
+  images: string[] | null;
+  created_at: string;
+  expires_at: string;
+  status: PostStatus;
+  area: string | null;
+  km: number | string | null;
+  offers_count: number | string | null;
+  my_offer: { id: string; price: number | string; note: string | null; status: MyPostOffer['status'] } | null;
+};
+
+function postError(m: string): string {
+  if (m.includes('POST_CLOSED')) return 'المنشور ده اتقفل أو خلص وقته';
+  if (m.includes('OFFER_CLOSED')) return 'العرض ده اتقفل — مينفعش تعدّله';
+  if (m.includes('BAD_PRICE')) return 'اكتب سعر صحيح (لحد 100,000 ج.م)';
+  if (m.includes('NOTE_TOO_LONG')) return 'الملاحظة طويلة (300 حرف بالكتير)';
+  if (m.includes('NOT_ALLOWED')) return 'لازم تكون مغسلة معتمدة عشان تبعت عروض';
+  if (m.includes('NOT_FOUND')) return 'المنشور ده مش موجود، حدّث الصفحة';
+  if (/fetch|network/i.test(m)) return 'مفيش اتصال بالنت، حاول تاني';
+  return 'حصلت مشكلة، حاول تاني';
+}
+
+export async function getPosts(): Promise<Post[]> {
+  const { data, error } = await supabase.rpc('laundry_posts');
+  if (error) throw new Error(postError(error.message));
+  return ((data ?? []) as PostRow[]).map((p) => ({
+    id: p.id,
+    number: p.post_number,
+    body: p.body,
+    images: p.images ?? [],
+    createdAt: p.created_at,
+    expiresAt: p.expires_at,
+    status: p.status,
+    area: p.area,
+    distanceKm: num(p.km),
+    offersCount: Number(p.offers_count ?? 0),
+    myOffer: p.my_offer ? { ...p.my_offer, price: Number(p.my_offer.price) } : null,
+    bookingId: null,
+  }));
+}
+
+export async function sendPostOffer(postId: string, price: number, note: string): Promise<string | null> {
+  if (!(price > 0) || price > 100000) return 'اكتب سعر صحيح';
+  if (note.trim().length > 300) return 'الملاحظة طويلة (300 حرف بالكتير)';
+  const { error } = await supabase.rpc('send_post_offer', { p_post: postId, p_price: price, p_note: note.trim() || null });
+  return error ? postError(error.message) : null;
+}
+
+export async function withdrawPostOffer(postId: string): Promise<string | null> {
+  const { error } = await supabase.rpc('withdraw_post_offer', { p_post: postId });
+  return error ? postError(error.message) : null;
+}
+
+// الطلب اللي اتعمل من منشور: idempotency_key = 'post:<id>' (بنجيبه بس لما عرضي يتقبل)
+export async function bookingForPost(postId: string): Promise<string | null> {
+  const { data } = await supabase.from('bookings').select('id').eq('idempotency_key', 'post:' + postId).maybeSingle();
+  return (data as { id: string } | null)?.id ?? null;
+}
+
+// روابط موقّعة للصور (ساعة) — متخزنة 50 دقيقة
+const signed = new Map<string, { url: string; at: number }>();
+export async function signPostImages(paths: string[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  const need: string[] = [];
+  for (const p of paths) {
+    const hit = signed.get(p);
+    if (hit && Date.now() - hit.at < 50 * 60_000) out[p] = hit.url;
+    else need.push(p);
+  }
+  if (need.length) {
+    const { data } = await supabase.storage.from('posts').createSignedUrls(need, 3600);
+    for (const r of data ?? []) {
+      if (r.path && r.signedUrl) {
+        signed.set(r.path, { url: r.signedUrl, at: Date.now() });
+        out[r.path] = r.signedUrl;
+      }
+    }
+  }
+  return out;
+}

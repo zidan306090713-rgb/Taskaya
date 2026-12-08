@@ -1,7 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useUid } from './auth';
-import { getLaundry, getLedger, getOrdersPage, searchOrders, type LaundryEdit, type Laundry, type Order, type OrderStats, type OrdersPage } from './data';
+import { getLaundry, getLedger, getOrdersPage, getPosts, searchOrders, type Post, type LaundryEdit, type Laundry, type Order, type OrderStats, type OrdersPage } from './data';
 
 // نفس الـ queryKey في كل الصفحات → طلب واحد للسيرفر والكل بيشارك نفس البيانات.
 // الصفحة الأولى = كل المفتوح + آخر 20 منتهي + أرقام الرئيسية. "تحميل المزيد" = 20 منتهي أقدم.
@@ -66,3 +66,12 @@ export const toEdit = (me: Laundry): LaundryEdit => ({
   priceUnit: me.priceUnit,
   priceFrom: me.priceFrom,
 });
+
+// المنشورات (056): المفتوحة + اللي بعتّ عليها عرض. بتتحدث لما ترجع للتاب أو يوصل تنبيه
+export function usePosts() {
+  const uid = useUid();
+  return useQuery({ queryKey: ['posts', uid], queryFn: getPosts, enabled: !!uid, staleTime: 60_000, refetchOnWindowFocus: true });
+}
+
+// منشور مفتوح لسه مبعتّش عليه عرض (رقم الشريط الجانبي + فلتر "جديدة")
+export const isFreshPost = (p: Post) => p.status === 'open' && Date.parse(p.expiresAt) > Date.now() && (!p.myOffer || p.myOffer.status === 'withdrawn');

@@ -194,6 +194,8 @@ async function pushNotification(id: string) {
   if (!n) return new Response('skip');
 
   const bookingId: string | null = n.data?.booking_id ?? null;
+  // المنشورات (056): إشعار عن منشور من غير حجز → يفتح صفحة المنشورات (مش /orders?open=undefined)
+  const postId: string | null = !bookingId ? n.data?.post_id ?? null : null;
   // الموبايلات + متصفحات البوابة + الحجز (ومعاه اسم مقدم الخدمة) في نفس الوقت
   // deno-lint-ignore no-explicit-any
   const [tokRes, bkRes, webRes]: any[] = await Promise.all([
@@ -219,7 +221,9 @@ async function pushNotification(id: string) {
 
   const pairFor = (lang: Lang): [string, string] => {
     let pair: [string, string] | null = null;
-    if (forCustomer || forProvider) {
+    // "عرضك اتقبل" (accept_post_offer) بيتبعت بنصه زي ما هو — مش نص حالة الطلب العادي
+    const fromPost = n.title?.startsWith('عرضك اتقبل');
+    if ((forCustomer || forProvider) && !fromPost) {
       const status: string = n.data?.status ?? booking.status;
       const ctx: Ctx = {
         svc: (lang === 'ar' ? booking.services?.name_ar : booking.services?.name_en) ?? '',
@@ -243,7 +247,7 @@ async function pushNotification(id: string) {
       sound: 'default',
       channelId: 'default',
       priority: 'high',
-      data: { url, booking_id: bookingId },
+      data: postId ? { url: '/posts', post_id: postId } : { url, booking_id: bookingId },
     };
   });
   if (messages.length) await deliver(messages);
@@ -253,8 +257,8 @@ async function pushNotification(id: string) {
     await deliverWeb(subs, {
       title,
       body,
-      url: forProvider && bookingId ? '/orders?open=' + bookingId : '/',
-      tag: bookingId ?? id,
+      url: forProvider && bookingId ? '/orders?open=' + bookingId : postId ? '/posts?open=' + postId : '/',
+      tag: bookingId ?? postId ?? id,
     });
   }
   return new Response('ok');

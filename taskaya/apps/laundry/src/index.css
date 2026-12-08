@@ -1026,3 +1026,14 @@ kbd { min-width: 22px; height: 22px; padding: 0 6px; display: inline-grid; place
 .pz img { max-width: min(100%, 1100px); max-height: 88vh; border-radius: 16px; box-shadow: 0 20px 50px rgba(0,0,0,0.45); object-fit: contain; }
 .pz .od-close { position: absolute; top: 18px; inset-inline-end: 18px; color: #FFFFFF; }
 .od-note:not(.accent):not(.danger) { color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); }
+
+/* شريط التنقل بـ 5 تابات (2026-12-08): مكان التجويف = نص كل خُمس */
+@media (max-width: 820px) {
+  .bottom-nav:has(.bn-item:nth-child(1).on) { --nx: calc(30px + (100% - 60px) * 0.9); }
+  .bottom-nav:has(.bn-item:nth-child(2).on) { --nx: calc(30px + (100% - 60px) * 0.7); }
+  .bottom-nav:has(.bn-item:nth-child(3).on) { --nx: calc(30px + (100% - 60px) * 0.5); }
+  .bottom-nav:has(.bn-item:nth-child(4).on) { --nx: calc(30px + (100% - 60px) * 0.3); }
+  .bottom-nav:has(.bn-item:nth-child(5).on) { --nx: calc(30px + (100% - 60px) * 0.1); }
+  .bottom-nav { padding: 0 30px; }
+  .bn-item { font-size: 10.5px; white-space: nowrap; }
+}

@@ -87,8 +87,8 @@ export async function closePost(postId: string): Promise<void> {
 }
 
 // بيرجّع رقم الحجز الجديد (طلب مؤكد بسعر العرض)
-export async function acceptOffer(offerId: string): Promise<string> {
-  const { data, error } = await supabase.rpc('accept_post_offer', { p_offer: offerId });
+export async function acceptOffer(offerId: string, couponId: string | null = null): Promise<string> {
+  const { data, error } = await supabase.rpc('accept_post_offer', { p_offer: offerId, p_coupon: couponId });
   invalidatePosts();
   if (error) throw error;
   invalidateBookings();

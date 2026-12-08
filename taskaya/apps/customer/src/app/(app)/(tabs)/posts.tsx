@@ -8,6 +8,7 @@ import { ComponentProps, ReactNode, useCallback, useEffect, useMemo, useRef, use
 import { ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { addressDetails, areaLabel, kindOf, labelText } from '@/components/AddressesSheet';
+import { CouponField, couponErrText } from '@/components/coupons/CouponField';
 import { GlowBg } from '@/components/home/GlowBg';
 import { kmText } from '@/components/ui/ProviderRow';
 import { usePullRefresh } from '@/components/ui/Refresh';
@@ -305,6 +306,7 @@ function PostSheet({ p, urls, onClose, onChanged, onAccepted }: { p: MyPost; url
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [closing, setClosing] = useState(false);
+  const [couponId, setCouponId] = useState<string | null>(null);
   const open = p.status === 'open';
   const left = open ? timeLeft(p.expires_at) : null;
   const offers = [...p.offers].sort((a, b) => Number(b.status === 'accepted') - Number(a.status === 'accepted') || a.price - b.price);
@@ -314,10 +316,11 @@ function PostSheet({ p, urls, onClose, onChanged, onAccepted }: { p: MyPost; url
     setErr('');
     setBusy(true);
     try {
-      const bid = await acceptOffer(o.id);
+      const bid = await acceptOffer(o.id, couponId);
       onAccepted(bid);
     } catch (e) {
-      setErr(postError(e));
+      const msg = (e as { message?: string } | null)?.message ?? '';
+      setErr(msg.includes('COUPON') ? couponErrText(msg) : postError(e));
       setConfirmId(null);
       onChanged();
     } finally {
@@ -387,6 +390,10 @@ function PostSheet({ p, urls, onClose, onChanged, onAccepted }: { p: MyPost; url
           />
         ))
       )}
+
+      {open && left && offers.some((o) => o.status === 'pending') ? (
+        <CouponField value={couponId} price={offers.find((o) => o.id === confirmId)?.price ?? null} onApplied={(id) => setCouponId(id)} />
+      ) : null}
 
       {err ? <Text style={styles.warn}>{err}</Text> : null}
 

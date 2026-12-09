@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { bootstrap } from '@/lib/bootstrap';
 import { supabase } from '@/lib/supabase';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { useAuth } from '@/providers/AuthProvider';
 
 export type MyProfile = {
@@ -65,9 +66,23 @@ export async function updateMyName(uid: string, fullName: string) {
 
 // بيرفع الصورة في فولدر المستخدم، يحدّث البروفايل، ويمسح الصورة القديمة
 export async function uploadAvatar(uid: string, uri: string, mimeType?: string | null, base64?: string | null) {
-  const type = mimeType && mimeType.startsWith('image/') ? mimeType : 'image/jpeg';
+  let type = mimeType && mimeType.startsWith('image/') ? mimeType : 'image/jpeg';
+  let body: ArrayBuffer | Uint8Array | null = null;
+  // نصغّر الصورة قبل الرفع: عرض 512 + ضغط 0.7 → حوالي 50-100KB بدل كذا ميجا
+  try {
+    const ctx = ImageManipulator.manipulate(uri);
+    ctx.resize({ width: 512 });
+    const img = await ctx.renderAsync();
+    const small = await img.saveAsync({ compress: 0.7, format: SaveFormat.JPEG, base64: true });
+    if (small.base64) {
+      body = base64ToBytes(small.base64.replace(/^data:[^,]+,/, ''));
+      type = 'image/jpeg';
+    }
+  } catch {
+    // لو التصغير فشل، نرفع الصورة الأصلية زي الأول
+  }
+  if (!body) body = base64 ? base64ToBytes(base64) : await (await fetch(uri)).arrayBuffer();
   const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
-  const body = base64 ? base64ToBytes(base64) : await (await fetch(uri)).arrayBuffer();
   const path = `${uid}/${Date.now()}.${ext}`;
 
   const up = await supabase.storage.from(BUCKET).upload(path, body, { contentType: type });

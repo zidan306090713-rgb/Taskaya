@@ -62,7 +62,7 @@ export default function Login() {
   return (
     <View style={[{ flex: 1, backgroundColor: 'transparent' }, hide]}>
       <GlowBg />
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false}>
         <AuthHero />
 
         <View style={styles.inner}>

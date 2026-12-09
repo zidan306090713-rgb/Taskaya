@@ -1,0 +1,7 @@
+{
+  // موقع تاسكاية: ملفات ثابتة من public (من غير build)
+  "name": "taskaya-site",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": true,
+  "assets": { "directory": "./public" }
+}

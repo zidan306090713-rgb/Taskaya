@@ -49,6 +49,7 @@ export function ProScreen({
         showsVerticalScrollIndicator={false}
         refreshControl={rc as ComponentProps<typeof ScrollView>['refreshControl']}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
       >
         <View style={st.body}>{children}</View>
       </ScrollView>

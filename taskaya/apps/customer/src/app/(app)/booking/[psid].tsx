@@ -275,6 +275,7 @@ export default function Booking() {
         style={{ flex: 1 }}
         contentContainerStyle={[styles.inner, { paddingTop: headH, paddingBottom: insets.bottom + 130 }]}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
       >
         {/* ===== Day ===== */}

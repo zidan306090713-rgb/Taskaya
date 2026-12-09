@@ -58,7 +58,7 @@ export function ProSheet({ icon, title, hint, onClose, children }: { icon: IconN
                 <Ionicons name="close" size={18} color="#FFFFFF" />
               </Pressable>
             </View>
-            <ScrollView contentContainerStyle={styles.body} bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <ScrollView contentContainerStyle={styles.body} bounces={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false}>
               {children}
             </ScrollView>
           </Animated.View>

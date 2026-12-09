@@ -8,8 +8,14 @@
     "scheme": "customer",
     "userInterfaceStyle": "dark",
     "ios": {
+      "bundleIdentifier": "com.zidan144544.customer",
+      "buildNumber": "1",
+      "supportsTablet": false,
       "icon": "./assets/images/icon.png",
-      "infoPlist": {}
+      "infoPlist": {
+        "ExpoLocalization_supportsRTL": false,
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -37,6 +43,14 @@
         }
       ],
       "expo-localization",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "تاسكاية بتحتاج توصل لصورك عشان تختار صورة لحسابك أو تضيف صور لمنشوراتك.",
+          "cameraPermission": "تاسكاية بتحتاج الكاميرا عشان تصوّر صورة لحسابك أو لمنشوراتك.",
+          "microphonePermission": false
+        }
+      ],
       [
         "expo-location",
         {

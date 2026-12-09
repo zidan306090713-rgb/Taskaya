@@ -305,7 +305,7 @@ function OrderSheet({ b, onClose, onChanged }: { b: Booking; onClose: () => void
                 </Pressable>
               </View>
             </View>
-            <ScrollView contentContainerStyle={styles.sheetBody} bounces={false}>
+            <ScrollView contentContainerStyle={styles.sheetBody} bounces={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
               <View style={styles.badgeRow}>
                 <Badge status={b.status} />
                 <View style={styles.numPill}>

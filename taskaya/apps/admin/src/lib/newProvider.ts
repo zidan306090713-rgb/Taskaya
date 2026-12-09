@@ -46,10 +46,35 @@ export async function fetchCarpetServiceId(): Promise<string> {
   return hit.id;
 }
 
+// بيصغّر الصورة في المتصفح (canvas) قبل الرفع. لو فشل، بيرجّع الصورة الأصلية
+async function shrinkImage(file: File, max: number, type: string, quality = 0.82): Promise<Blob> {
+  try {
+    const url = URL.createObjectURL(file);
+    const img = await new Promise<HTMLImageElement>((res, rej) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.onerror = rej;
+      i.src = url;
+    });
+    URL.revokeObjectURL(url);
+    const scale = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * scale);
+    c.height = Math.round(img.height * scale);
+    c.getContext('2d')?.drawImage(img, 0, 0, c.width, c.height);
+    const out = await new Promise<Blob | null>((res) => c.toBlob(res, type, quality));
+    return out && out.size < file.size ? out : file;
+  } catch {
+    return file;
+  }
+}
+
 export async function uploadImage(file: File, kind: 'logo' | 'cover'): Promise<string> {
-  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+  const img = kind === 'logo' ? await shrinkImage(file, 512, 'image/png') : await shrinkImage(file, 1600, 'image/jpeg');
+  const type = img.type || file.type || 'image/jpeg';
+  const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
   const path = `${crypto.randomUUID()}/${kind}.${ext}`;
-  const { error } = await supabase.storage.from('providers').upload(path, file, { contentType: file.type || 'image/jpeg' });
+  const { error } = await supabase.storage.from('providers').upload(path, img, { contentType: type });
   if (error) throw new Error('تعذّر رفع الصورة: ' + error.message);
   return supabase.storage.from('providers').getPublicUrl(path).data.publicUrl;
 }

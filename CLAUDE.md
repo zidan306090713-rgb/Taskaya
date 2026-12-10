@@ -5,6 +5,7 @@ The user speaks Egyptian Arabic: reply in Egyptian Arabic, keep code/commands/co
 ## Repo + run
 - Project in `taskaya/`. `apps/customer`: Expo SDK 58, RN 0.88, React 19.3, Expo Router (`src/app`), TS, React Compiler. One app for customers AND providers (role-based). Dev: `npx expo start --tunnel ngrok` (+`-c` after package changes). Install packages with `npx expo install`. Typecheck: `npx tsc --noEmit`. APK: `npx eas-cli build -p android --profile preview`.
 - `apps/admin`: Vite + React 19 + react-query + supabase-js, Arabic RTL, CSS vars (`index.css`), Lucide icons via `<Ico e="emoji">`. Deployed on Cloudflare Workers on push. Dev: `npm run dev`.
+- `apps/video`: Remotion tutorial videos of the app (vertical, Egyptian voiceover). Follow the `video-generation` skill (`.claude/skills/video-generation/SKILL.md`).
 - Supabase: migrations in `supabase/migrations/` (numbered). Edge Functions: `send-push` (deploy with `--no-verify-jwt`), `create-provider`, `manage-staff`.
 
 ## Rules that must not be undone
